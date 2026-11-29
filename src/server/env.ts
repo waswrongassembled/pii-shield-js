@@ -3,6 +3,7 @@
  * check (`pii-shield doctor`, checkServiceConfig()) share these functions, so they cannot drift apart.
  * Every error is a ConfigError whose message names the variable, never its value.
  */
+import { NER_LABELS, type NerTarget, nerDetector } from '../ner/ner-detector.js';
 import { ModelDetector, type DetectionModel, type ModelLocation } from '../model/model-detector.js';
 import { parseVaultKey, previousVaultKeysFromEnv } from '../vault/encrypted-vault.js';
 import { DEFAULT_PURGE_INTERVAL, MAX_PURGE_INTERVAL } from '../internal/background.js';
@@ -246,4 +247,70 @@ export function readListen(get: EnvGetter): { host: string; port: number; maxBod
     host: get('PII_SERVICE_HOST') ?? '127.0.0.1',
     port: integer(get('PII_SERVICE_PORT'), 'PII_SERVICE_PORT', 8088, 0),
   };
+}
+
+export interface NerConfig {
+  url: string;
+  token: string;
+  labels: Record<string, NerTarget>;
+  threshold: number;
+  timeoutMs: number;
+}
+
+const NER_LABEL_NAMES: Readonly<Record<string, keyof typeof NER_LABELS>> = {
+  person: 'person',
+  address: 'address',
+  location: 'address',
+  organization: 'organization',
+};
+
+/**
+ * The optional NER service (PII_SHIELD_NER_URL, with PII_SHIELD_NER_TOKEN, PII_SHIELD_NER_LABELS,
+ * PII_SHIELD_NER_THRESHOLD, PII_SHIELD_NER_TIMEOUT_MS), or undefined without a URL. Messages never contain the
+ * URL or the token.
+ */
+export function readNer(get: EnvGetter): NerConfig | undefined {
+  const url = get('PII_SHIELD_NER_URL');
+  if (url === undefined) {
+    return undefined;
+  }
+  const token = get('PII_SHIELD_NER_TOKEN');
+  if (token === undefined) {
+    throw new ConfigError('Set PII_SHIELD_NER_TOKEN to use PII_SHIELD_NER_URL.');
+  }
+  const names = (get('PII_SHIELD_NER_LABELS') ?? 'person,address').split(',').map((n) => n.trim().toLowerCase());
+  const labels: Record<string, NerTarget> = {};
+  for (const name of names) {
+    const known = NER_LABEL_NAMES[name];
+    if (known === undefined) {
+      throw new ConfigError(
+        'PII_SHIELD_NER_LABELS takes person, address, location and organization (comma-separated).',
+      );
+    }
+    labels[known] = NER_LABELS[known];
+  }
+  const thresholdText = get('PII_SHIELD_NER_THRESHOLD');
+  const threshold = thresholdText === undefined ? 0.5 : Number(thresholdText);
+  if (thresholdText !== undefined && !(/^\d*\.?\d+$/.test(thresholdText) && threshold >= 0 && threshold <= 1)) {
+    throw new ConfigError('PII_SHIELD_NER_THRESHOLD must be a number from 0 to 1.');
+  }
+  const config: NerConfig = {
+    url,
+    token,
+    labels,
+    threshold,
+    timeoutMs: integer(get('PII_SHIELD_NER_TIMEOUT_MS'), 'PII_SHIELD_NER_TIMEOUT_MS', 30_000),
+  };
+  try {
+    // Fail at start, not per request.
+    nerDetector(config);
+  } catch (e) {
+    throw new ConfigError(
+      e instanceof TypeError || e instanceof RangeError
+        ? 'PII_SHIELD_NER_URL must be an http:// or https:// URL without credentials.'
+        : 'The NER configuration is invalid.',
+    );
+  }
+
+  return config;
 }

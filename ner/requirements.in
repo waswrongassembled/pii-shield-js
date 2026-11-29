@@ -1,0 +1,6 @@
+# Direct dependencies of the sidecar. Lock them with hashes before the first build (README.md):
+#   pip-compile --generate-hashes --output-file requirements.txt requirements.in
+--extra-index-url https://download.pytorch.org/whl/cpu
+gliner
+torch
+huggingface_hub

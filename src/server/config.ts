@@ -2,7 +2,9 @@ import { type PurgeSchedule, reportToStderr, schedulePurge } from '../internal/b
 import { EntityLearner } from '../learning/entity-learner.js';
 import { JsonFileCustomEntityStore } from '../learning/json-file-store.js';
 import { type CustomEntityStore, InMemoryCustomEntityStore, KeyValueCustomEntityStore } from '../learning/store.js';
+import type { AsyncDetector } from '../detector.js';
 import { ModelDetector } from '../model/model-detector.js';
+import { nerDetector } from '../ner/ner-detector.js';
 import { localPeerMatcher, splitList } from '../service/local-peer.js';
 import { ServiceApi } from '../service/service-api.js';
 import { EncryptedVault, generateVaultKey } from '../vault/encrypted-vault.js';
@@ -18,6 +20,7 @@ import {
   readLearnedStore,
   readListen,
   readModel,
+  readNer,
   readPurgeInterval,
   readVaultKeys,
   readVaultStore,
@@ -136,19 +139,29 @@ export async function serviceFromEnv(env: Env = process.env, options: ServiceFro
       notes.push('Learned types: types learned before still hold examples; EntityLearner.dropExamples() removes them.');
     }
 
-    // Model
+    // Model and NER: both are "model-based detection" for the API; with both, both run.
     const model = readModel(get);
+    const ner = readNer(get);
+    const makers: (() => AsyncDetector)[] = [];
+    if (model !== undefined) {
+      makers.push(
+        () =>
+          new ModelDetector({
+            model: model.model,
+            location: model.location,
+            acknowledgeExternalTransfer: model.acknowledged,
+            learnedTypes: learner,
+            timeout: model.timeout,
+          }),
+      );
+    }
+    if (ner !== undefined) {
+      makers.push(() => nerDetector(ner));
+    }
     const modelDetector =
-      model === undefined
+      makers.length === 0
         ? undefined
-        : () =>
-            new ModelDetector({
-              model: model.model,
-              location: model.location,
-              acknowledgeExternalTransfer: model.acknowledged,
-              learnedTypes: learner,
-              timeout: model.timeout,
-            });
+        : () => (makers.length === 1 ? (makers[0] as () => AsyncDetector)() : together(makers));
 
     const api = new ServiceApi({
       vault: new EncryptedVault({ storage, key, previousKeys: keys.previousKeys }), // copies the keys
@@ -179,4 +192,15 @@ export async function serviceFromEnv(env: Env = process.env, options: ServiceFro
       material.fill(0);
     }
   }
+}
+
+/** Runs several async detectors on the same text; if one fails, the detection fails (fail closed). */
+function together(makers: readonly (() => AsyncDetector)[]): AsyncDetector {
+  const detectors = makers.map((make) => make());
+
+  return {
+    name: 'model+ner',
+    async: true,
+    detect: async (text, options) => (await Promise.all(detectors.map((d) => d.detect(text, options)))).flat(),
+  };
 }

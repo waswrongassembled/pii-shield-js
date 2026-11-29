@@ -90,7 +90,8 @@
     "fixtures": "php compat/export-fixtures.php",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "compat:vault": "npm run build && node compat/export-node-payloads.js",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test:ner": "python3 -m unittest discover -s ner/tests"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

@@ -23,6 +23,7 @@ import {
   readLearnedStore,
   readListen,
   readModel,
+  readNer,
   readPreviousVaultKeys,
   readPurgeInterval,
   readRedisUrl,
@@ -249,7 +250,16 @@ export async function checkServiceConfig(
     add(...modelFinding(model, get('PII_SERVICE_MODEL_URL') ?? get('PII_DEMO_OLLAMA_URL')));
   }
 
+  // NER service (sidecar): sees the unredacted text, needs the token and a trusted network.
+  const ner = read('ner', () => readNer(get));
+  if (ner !== undefined) {
+    findings.push(nerFinding(ner.url));
+  }
+
   if (options.connect === true) {
+    if (ner !== undefined) {
+      findings.push(await checkNer(ner.url));
+    }
     const reachable = {
       postgres: usesPostgres && databaseUrl !== undefined,
       redis: usesRedis && redisUrl !== undefined,
@@ -557,4 +567,53 @@ export function countFindings(findings: readonly ConfigFinding[]): Record<Findin
   }
 
   return counts;
+}
+
+/** The NER service gets the unredacted text: plain HTTP is only fine on a network you control. */
+function nerFinding(url: string): ConfigFinding {
+  const host = new URL(url).hostname;
+  if (
+    new URL(url).protocol === 'http:' &&
+    !isLoopback(host) &&
+    host.includes('.') &&
+    !/^\d+\.\d+\.\d+\.\d+$/.test(host)
+  ) {
+    return {
+      severity: 'warning',
+      check: 'ner',
+      message:
+        'The NER service (PII_SHIELD_NER_URL) is reached over plain HTTP at a name with dots: the unredacted text crosses the network unencrypted. Use https:// or a service name on an internal network.',
+    };
+  }
+
+  return {
+    severity: 'ok',
+    check: 'ner',
+    message:
+      'NER service configured (PII_SHIELD_NER_URL). It receives the unredacted text: keep it on an internal network.',
+  };
+}
+
+/** `GET <url>/v1/health` of the sidecar: reachable and answering with status ok. Reads only. */
+async function checkNer(url: string): Promise<ConfigFinding> {
+  const base = url.replace(/\/+$/, '');
+  try {
+    const response = await fetch(`${base}/v1/health`, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+    const body: unknown = response.ok ? await response.json() : null;
+    if (typeof body === 'object' && body !== null && (body as { status?: unknown }).status === 'ok') {
+      return { severity: 'ok', check: 'connect-ner', message: 'The NER service answers.' };
+    }
+
+    return {
+      severity: 'error',
+      check: 'connect-ner',
+      message: `The NER service answered unexpectedly (HTTP ${String(response.status)}).`,
+    };
+  } catch (e) {
+    return {
+      severity: 'error',
+      check: 'connect-ner',
+      message: `The NER service cannot be reached (${e instanceof Error ? e.name : 'error'}).`,
+    };
+  }
 }

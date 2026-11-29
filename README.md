@@ -246,6 +246,8 @@ The contracts every store keeps, the conformance suites for your own adapter (`v
 
 ## Model-based detection
 
+For names without a salutation and addresses in running text there is also the NER detector (`nerDetector()`, a GLiNER sidecar in `ner/`): [docs/ner.md](docs/ner.md).
+
 `ModelDetector` asks a language model for entities the patterns miss (names without a salutation, free-form addresses). It sends the **unredacted** text to that model, so `location` is required, and an `external` provider also needs `acknowledgeExternalTransfer: true` (data processing agreement, possibly a third-country transfer). It is async: use `redactAsync()`, `redactToVault()` or `maskAsync()`.
 
 ```ts

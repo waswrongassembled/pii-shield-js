@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `pii-shield eval --gold <file.jsonl> [--detectors rules,known,ner,all] [--match exact|overlap] [--json] [--misses] [--fail-below <recall>] [--baseline <report.json> [--max-drop <delta>]]` (#32): recall, precision, missed and false alarms per type (person, address, IBAN, tax number, file number, customer number, organization, other) and per recognizer, plus run time per 1,000 characters. Output is numbers, ids, types and offsets only, never text of the gold file; an invalid gold file is reported by line and rule without a quote. `ner` is not available yet (exit code 2). Synthetic gold set `fixtures/eval/gold.jsonl` (42 letters). See docs/eval.md.
 
+- `nerDetector({ url, token, labels, threshold, timeoutMs, chunkSize })` (#30): an async detector that asks a NER service for names, addresses and (optionally) organizations. Long texts go out in overlapping chunks; fail closed (unreachable, timeout, HTTP error, unusable answer: `DetectionError`); no plain text, URL or token in messages, no `cause`. `NER_LABELS`, `DEFAULT_NER_LABELS`. Server: `PII_SHIELD_NER_URL` (+ `PII_SHIELD_NER_TOKEN`, `_LABELS`, `_THRESHOLD`, `_TIMEOUT_MS`) adds it to `"detection": "model" | "both"`; `pii-shield doctor` checks it (`--connect` calls the sidecar's `/v1/health`). The GLiNER sidecar is in `ner/` (Python, own Dockerfile, model pinned by commit at build time, no network at run time, no text in logs). See docs/ner.md.
+
 ## [0.4.0] - 2026-11-23
 
 ### Added
