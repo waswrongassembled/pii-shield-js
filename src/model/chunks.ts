@@ -19,18 +19,35 @@ const WORD_BREAKS = new Set([' ', '\n', '\t']);
  * @internal
  */
 export function chunks(text: string, size: number): string[] {
+  return chunkRanges(text, size).map((c) => c.text);
+}
+
+/** A chunk with the UTF-16 offset where it starts in the original text. */
+export interface Chunk {
+  readonly text: string;
+  readonly offset: number;
+}
+
+/**
+ * Like chunks(), with the UTF-16 offset of each chunk in `text`, so findings in a chunk can be mapped back.
+ *
+ * @throws DetectionError before anything is sent, if the text needs more than MAX_CHUNKS chunks
+ *
+ * @internal
+ */
+export function chunkRanges(text: string, size: number): Chunk[] {
   // Each chunk advances by at least a tenth of the size: decide before splitting a huge text.
   const length = codePointLength(text);
   if (length > MAX_CHUNKS * size) {
     throw tooLong(Math.floor(length / size) + 1, size);
   }
   if (length <= size) {
-    return [text];
+    return [{ text, offset: 0 }];
   }
   const chars = Array.from(text);
 
   const overlap = Math.floor(size / OVERLAP_DIVISOR);
-  const result: string[] = [];
+  const result: Chunk[] = [];
   let start = 0;
   for (;;) {
     let end = Math.min(length, start + size);
@@ -43,7 +60,7 @@ export function chunks(text: string, size: number): string[] {
         }
       }
     }
-    result.push(chars.slice(start, end).join(''));
+    result.push({ text: chars.slice(start, end).join(''), offset: chars.slice(0, start).join('').length });
     if (end >= length) {
       return result;
     }

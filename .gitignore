@@ -6,3 +6,5 @@ coverage/
 CLAUDE.local.md
 .claude/
 .readme-examples-*/
+__pycache__/
+*.pyc

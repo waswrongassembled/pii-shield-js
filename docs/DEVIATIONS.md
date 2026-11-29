@@ -115,6 +115,10 @@ PHP wires vault, storage and learned types in its Symfony bundle configuration. 
 
 Fixture letter `03-anonymverfuegung` (PHP: model-only) now finds `Gartengasse 5, 8990 Beispieldorf`; it is left out of the PHP parity tests (`DEVIATING_LETTERS`) and checked in `test/postal-address.test.ts`.
 
+## NER detector and sidecar (Node only)
+
+`nerDetector()` and the Python sidecar `ner/` have no PHP counterpart. It is an async detector with the failure semantics of the model detector (`DetectionError`, fail closed). See [ner.md](ner.md).
+
 ## Model-based detection is async
 
 PHP's `ModelDetector` is a synchronous `DetectorInterface`. Model calls are async in Node, so `ModelDetector` is an `AsyncDetector` (`async: true`, `detect(text, { signal })` returns a Promise). `EntityExtractor.extractAsync()`, `PiiShield.redactAsync()`, `PiiShield.redactToVault()` and `PiiMasker.maskAsync()` run it next to the synchronous detectors (same results for the same findings); `extract()`, `redact()` and `mask()` throw a `TypeError` when an async detector is configured, before anything is sent. `redactToVault()` uses the async extraction for every detector set.
