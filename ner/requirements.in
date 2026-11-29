@@ -4,3 +4,7 @@
 gliner
 torch
 huggingface_hub
+
+# The base model ships only spm.model: the tokenizer needs SentencePiece (and protobuf for the conversion).
+sentencepiece
+protobuf

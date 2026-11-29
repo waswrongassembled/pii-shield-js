@@ -7,6 +7,8 @@ ARG NER_MODEL=urchade/gliner_multi-v2.1
 # urchade/gliner_multi-v2.1 (Apache-2.0)
 ARG NER_MODEL_REVISION=443d26d654e0324125a96bebd8e796c14ff2efe6
 # GLiNER loads tokenizer and config of its base model from the hub at start (gliner_config.json: model_name).
+# Offline, transformers resolves the base model by the ref "main": refs/main is written by hand below, because
+# snapshot_download with a commit does not write it. Only model.safetensors is taken (no pickle file).
 # microsoft/mdeberta-v3-base (MIT)
 ARG NER_BASE_MODEL=microsoft/mdeberta-v3-base
 ARG NER_BASE_REVISION=a0484667b22365f84929a935b5e50a51f71f159d
@@ -22,8 +24,11 @@ WORKDIR /build
 COPY requirements.txt ./
 RUN python -m venv /opt/venv \
   && /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements.txt
-RUN /opt/venv/bin/python -c "import os; from huggingface_hub import snapshot_download; snapshot_download(os.environ['NER_MODEL'], revision=os.environ['NER_MODEL_REVISION'], local_dir='/models/gliner'); snapshot_download(os.environ['NER_BASE_MODEL'], revision=os.environ['NER_BASE_REVISION'], allow_patterns=['config.json', 'tokenizer_config.json', 'spm.model'])" \
-  && rm -rf /models/gliner/.cache
+RUN /opt/venv/bin/python -c "import os; from huggingface_hub import snapshot_download; snapshot_download(os.environ['NER_MODEL'], revision=os.environ['NER_MODEL_REVISION'], local_dir='/models/gliner', allow_patterns=['gliner_config.json', 'model.safetensors']); snapshot_download(os.environ['NER_BASE_MODEL'], revision=os.environ['NER_BASE_REVISION'], allow_patterns=['config.json', 'tokenizer_config.json', 'spm.model'])" \
+  && rm -rf /models/gliner/.cache \
+  && base="/hf/hub/models--$(echo "$NER_BASE_MODEL" | sed 's|/|--|g')" \
+  && mkdir -p "$base/refs" && printf %s "$NER_BASE_REVISION" > "$base/refs/main" \
+  && chmod -R a+rX /hf /models
 
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
