@@ -26,8 +26,9 @@ through `transformers`. With `HF_HUB_OFFLINE=1` that only works from a cache, so
 `tokenizer_config.json` and `spm.model` of the base model into `HF_HOME=/hf`, which the runtime image contains.
 
 **Python packages:** `requirements.in` lists the direct dependencies. Create the lock file with hashes on a machine with
-network access and commit it: `pip-compile --generate-hashes --output-file ner/requirements.txt ner/requirements.in`.
-The Dockerfile installs it with `--require-hashes`.
+network access and commit it, inside `ner/` with Python 3.12 on Linux x86_64 (the image's platform):
+`pip-compile --generate-hashes --allow-unsafe --strip-extras --output-file requirements.txt requirements.in`.
+The Dockerfile installs it with `--require-hashes`. `--allow-unsafe` pins `setuptools` too, which `--require-hashes` needs.
 
 ```sh
 docker build -t pii-shield-ner ner/
