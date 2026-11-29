@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 
-import type { Detector } from '../detector.js';
+import type { AsyncDetector, Detector } from '../detector.js';
 import { defaultDetectors, EntityExtractor } from '../entity-extractor.js';
 import type { Entity } from '../entity.js';
 import type { GoldDocument } from './gold.js';
@@ -29,14 +29,18 @@ export type RecognizerName = (typeof RECOGNIZER_NAMES)[number];
  * line's knownValues. `all`: rules, known values and, if given, `extra` detectors (the NER detector), with
  * the extractor's overlap resolution and propagation, as the system runs. `ner` is the extra detectors alone.
  */
-export function recognizers(extra: readonly Detector[] = []): Record<Exclude<RecognizerName, 'ner'>, Recognizer> & {
+export function recognizers(extra: readonly (Detector | AsyncDetector)[] = []): Record<
+  Exclude<RecognizerName, 'ner'>,
+  Recognizer
+> & {
   ner: Recognizer | null;
 } {
-  const run = (detectors: readonly Detector[], withKnown: boolean) => async (document: GoldDocument) =>
-    new EntityExtractor({
-      detectors,
-      ...(withKnown ? { knownValues: document.knownValues } : {}),
-    }).extractAsync(document.text);
+  const run =
+    (detectors: readonly (Detector | AsyncDetector)[], withKnown: boolean) => async (document: GoldDocument) =>
+      new EntityExtractor({
+        detectors,
+        ...(withKnown ? { knownValues: document.knownValues } : {}),
+      }).extractAsync(document.text);
 
   return {
     rules: { name: 'rules', extract: run(defaultDetectors(), false) },

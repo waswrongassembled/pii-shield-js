@@ -70,3 +70,24 @@ down, such requests fail (502) instead of passing the text on.
 
 `pii-shield doctor` checks the configuration (token present, URL valid, a warning for plain HTTP to a host name with
 dots); with `--connect` it also calls `GET /v1/health` of the sidecar. Findings never contain the URL or the token.
+
+## Measuring: `pii-shield eval --detectors ner`
+
+The same `PII_SHIELD_NER_*` variables configure the measurement (docs/eval.md):
+
+```sh
+export PII_SHIELD_NER_URL=http://localhost:8089 PII_SHIELD_NER_TOKEN=...
+pii-shield eval --gold fixtures/eval/gold.jsonl --detectors rules,ner,all --match overlap
+```
+
+- `ner` is the NER detector alone, `all` is the system with NER (rules, NER, known values, overlap resolution). Once the
+  URL is set, the default `all` includes NER; without a URL `all` is the system without it.
+- `--detectors ner` without `PII_SHIELD_NER_URL` is an error (exit 2) that names the variables. A URL without token or
+  an invalid value is a configuration error (exit 2).
+- Fail closed: if the service is unreachable, times out, answers with an HTTP error or outside the contract, the run
+  ends with exit 2 and **no report**, so a failing service cannot pass for low recall. The message contains neither the
+  URL, the token nor text of the gold file.
+- Only the labels of `PII_SHIELD_NER_LABELS` are asked for (default `person,address`): without `organization`, the
+  recall for organizations stays 0 by design. Each gold letter is one request (long ones in chunks), so a run of the
+  42-letter set makes at least 42 requests.
+- The model is not downloaded or run by the tests: they use `test/support/ner-server.ts`.

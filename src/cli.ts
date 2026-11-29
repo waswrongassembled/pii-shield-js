@@ -5,11 +5,15 @@
 import { readFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
+import type { AsyncDetector } from './detector.js';
+import { DetectionError } from './errors.js';
 import { GoldFormatError, parseGold } from './eval/gold.js';
 import { formatReport, recalls, recognizers, RECOGNIZER_NAMES, runEval, type RecognizerName } from './eval/run.js';
+import { nerDetector } from './ner/ner-detector.js';
 import { reportToStderr } from './internal/background.js';
 import { postgresSchema } from './postgres/index.js';
 import { ConfigError, serviceFromEnv } from './server/config.js';
+import { envGetter, readNer } from './server/env.js';
 import { checkServiceConfig, formatFindings } from './server/doctor.js';
 import { type McpHttpHandler, startServer } from './server/http-server.js';
 import type { ServiceApi } from './service/service-api.js';
@@ -83,7 +87,7 @@ export async function main(
     return 0;
   }
   if (command === 'eval' && positionals.length === 1) {
-    return runEvalCommand(values);
+    return runEvalCommand(values, env);
   }
   if (command === 'doctor' && positionals.length === 1 && values.http === undefined && values.port === undefined) {
     // Findings name variables, never their values: safe to paste into a ticket.
@@ -225,7 +229,7 @@ interface EvalFlags {
 const MAX_GOLD_BYTES = 64 * 1024 * 1024;
 
 /** `pii-shield eval`: numbers only, never text of the gold file (docs/eval.md). */
-async function runEvalCommand(flags: EvalFlags): Promise<number> {
+async function runEvalCommand(flags: EvalFlags, env: Readonly<Record<string, string | undefined>>): Promise<number> {
   const fail = (message: string): number => {
     process.stderr.write(`pii-shield: ${message}\n`);
 
@@ -269,16 +273,34 @@ async function runEvalCommand(flags: EvalFlags): Promise<number> {
 
     return fail('the gold file cannot be read');
   }
-  const available = recognizers();
+  // The NER detector comes from PII_SHIELD_NER_* (docs/ner.md). Without a URL there is none: `ner` is an
+  // error, `all` is then the system without NER.
+  let ner: AsyncDetector | undefined;
+  try {
+    const config = readNer(envGetter(env));
+    ner = config === undefined ? undefined : nerDetector(config);
+  } catch (e) {
+    return fail(e instanceof ConfigError ? e.message : 'the NER configuration is invalid');
+  }
+  const available = recognizers(ner === undefined ? [] : [ner]);
   const selected = [];
   for (const name of names as RecognizerName[]) {
     const recognizer = available[name];
     if (recognizer === null) {
-      return fail('the ner recognizer is not available in this build');
+      return fail('the ner recognizer needs PII_SHIELD_NER_URL and PII_SHIELD_NER_TOKEN');
     }
     selected.push(recognizer);
   }
-  const report = await runEval(gold, selected, mode);
+  let report;
+  try {
+    report = await runEval(gold, selected, mode);
+  } catch (e) {
+    // Fail closed: a NER service that does not answer must not produce a report that looks like low recall.
+    if (e instanceof DetectionError) {
+      return fail(`${e.message} No report was written.`);
+    }
+    throw e;
+  }
   let baseline: Record<string, unknown> | null = null;
   if (flags.baseline !== undefined) {
     try {
