@@ -109,6 +109,12 @@ PHP wires vault, storage and learned types in its Symfony bundle configuration. 
 
 `knownValues` (options of `PiiShield`, `PiiMasker`, `EntityExtractor`; body field of `/v1/redact` and `/v1/mask`) has no PHP counterpart. Like the other request options it is not offered by the MCP tools (#19).
 
+## Postal addresses: DE/AT rules extended (#31)
+
+`PostalAddressDetector` finds more than PHP's: house numbers with a suffix or range (`12a`, `12-14`), Austrian staircase, floor and door (`Stg. 2/Top 5`, `Stiege 2, Tür 14`), `Postfach`, a `c/o` line in front of the street, postcodes with a country prefix (`AT-`, `DE-`), and a one-line address inside running text (after a comma, colon or an introducing word such as `wohnhaft`) whose street word ends in -straße, -weg, -allee, -platz, -ring, -damm, -gasse and the like. A postcode followed by an amount, a time or a month (`2026 Euro`) is no address. Unchanged: a one-line address at the start of a line (letterhead) is kept, and inside the letterhead of an authority (`authority-context.ts`) the result is exactly PHP's.
+
+Fixture letter `03-anonymverfuegung` (PHP: model-only) now finds `Gartengasse 5, 8990 Beispieldorf`; it is left out of the PHP parity tests (`DEVIATING_LETTERS`) and checked in `test/postal-address.test.ts`.
+
 ## Model-based detection is async
 
 PHP's `ModelDetector` is a synchronous `DetectorInterface`. Model calls are async in Node, so `ModelDetector` is an `AsyncDetector` (`async: true`, `detect(text, { signal })` returns a Promise). `EntityExtractor.extractAsync()`, `PiiShield.redactAsync()`, `PiiShield.redactToVault()` and `PiiMasker.maskAsync()` run it next to the synchronous detectors (same results for the same findings); `extract()`, `redact()` and `mask()` throw a `TypeError` when an async detector is configured, before anything is sent. `redactToVault()` uses the async extraction for every detector set.

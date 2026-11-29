@@ -193,6 +193,13 @@ export const FIXED_IN_PORT = [
   'file number with Unicode digits only',
 ] as const;
 
+/**
+ * Letters of fixtures/letters.json whose PHP result the port deliberately does not reproduce
+ * (docs/DEVIATIONS.md, "Postal addresses"). Left out of the parity tests; test/postal-address.test.ts
+ * checks the port's own result.
+ */
+export const DEVIATING_LETTERS: readonly string[] = ['03-anonymverfuegung'];
+
 /** The parsed fixture file without the FIXED_IN_PORT cases. */
 export function loadFixture<K extends keyof FixtureFiles>(name: K): FixtureFiles[K] {
   return withoutFixedCases(loadRawFixture(name), '') as FixtureFiles[K];
