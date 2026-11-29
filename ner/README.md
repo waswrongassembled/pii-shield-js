@@ -12,22 +12,25 @@ infrastructure, on an internal network, and nowhere else.
   its class name only, error responses are fixed phrases. Nothing is stored.
 - No network at run time: the model is baked into the image at build time, `HF_HUB_OFFLINE=1`.
 
-## Before the first build (two things this repository cannot pin for you)
+## Model, base model and licenses
 
-The repository was prepared on a machine without access to Hugging Face and PyPI, so two pins are yours to set and
-the build refuses to run without them:
+Both are pinned by commit in the Dockerfile (`ARG`, checked for 40 hex characters; a branch or tag is refused):
 
-1. **Model and revision.** The default model is `urchade/gliner_multi-v2.1` (multilingual, the card names the
-   Apache-2.0 license; **check the license on the revision you pin** before use, and name it in your own notice).
-   Alternative: `knowledgator/gliner-multitask`. Look up the commit of the revision you evaluated and build with
-   `--build-arg NER_MODEL_REVISION=<40-character commit>`. A branch or tag name is refused.
-2. **Python packages.** `requirements.in` lists the direct dependencies. Create the lock file with hashes on a
-   machine with network access and commit it:
-   `pip-compile --generate-hashes --output-file ner/requirements.txt ner/requirements.in`. The Dockerfile installs it
-   with `--require-hashes`.
+| Model                        | Revision                                   | License    | Role                                                                                               |
+| ---------------------------- | ------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------- |
+| `urchade/gliner_multi-v2.1`  | `443d26d654e0324125a96bebd8e796c14ff2efe6` | Apache-2.0 | the NER model (`NER_MODEL`, `NER_MODEL_REVISION`)                                                  |
+| `microsoft/mdeberta-v3-base` | `a0484667b22365f84929a935b5e50a51f71f159d` | MIT        | base model: GLiNER loads its tokenizer and config at start (`NER_BASE_MODEL`, `NER_BASE_REVISION`) |
+
+GLiNER reads `model_name` from the model's `gliner_config.json` and fetches tokenizer and config of that base model
+through `transformers`. With `HF_HUB_OFFLINE=1` that only works from a cache, so the build puts `config.json`,
+`tokenizer_config.json` and `spm.model` of the base model into `HF_HOME=/hf`, which the runtime image contains.
+
+**Python packages:** `requirements.in` lists the direct dependencies. Create the lock file with hashes on a machine with
+network access and commit it: `pip-compile --generate-hashes --output-file ner/requirements.txt ner/requirements.in`.
+The Dockerfile installs it with `--require-hashes`.
 
 ```sh
-docker build --build-arg NER_MODEL_REVISION=<commit> -t pii-shield-ner ner/
+docker build -t pii-shield-ner ner/
 docker run --rm -e NER_TOKEN="$(openssl rand -hex 24)" --network internal-net pii-shield-ner
 ```
 
