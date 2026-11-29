@@ -359,6 +359,7 @@ Not shared: `Entity.offset` is a UTF-16 index (`text.slice(offset, offset + valu
 
 ## Limits and security
 
+- Measure before you rely on it: `pii-shield eval --gold <file.jsonl>` prints recall and precision per type and recognizer from a gold file, numbers only ([docs/eval.md](docs/eval.md)).
 - Detection is heuristic. Patterns and checksums find structured data reliably, names and addresses only with context (salutations, letter layout) or with the model detector. Check results on your own (synthetic) data before relying on them, and never test with real personal data.
 - A `RedactionResult` contains the original values (`mapping`, `entities`). Serializing it leaves them out (see [Redact and restore](#redact-and-restore)), but `result.mapping`, `result.entities` and entity `value`s serialize in full: never log them, put them in error reports or send them to the model; send only `redactedText`. A `RestoreResult`'s `text` is the restored text with the original values. Error messages of this package never contain values.
 - The mapping is the key to the data: keep it in your process or in the encrypted vault, keep the vault key out of code and logs (`vaultKeyFromEnv()`), rotate it with `previousKeys`, and use a short TTL.

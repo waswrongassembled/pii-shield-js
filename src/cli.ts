@@ -2,8 +2,11 @@
  * The `pii-shield` command: the HTTP service (`serve`), the MCP server (`mcp`) and the configuration check
  * (`doctor`), configured from environment variables (docs/server.md).
  */
+import { readFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
+import { GoldFormatError, parseGold } from './eval/gold.js';
+import { formatReport, recalls, recognizers, RECOGNIZER_NAMES, runEval, type RecognizerName } from './eval/run.js';
 import { reportToStderr } from './internal/background.js';
 import { postgresSchema } from './postgres/index.js';
 import { ConfigError, serviceFromEnv } from './server/config.js';
@@ -18,6 +21,8 @@ const USAGE = `Usage:
   pii-shield mcp --http [--port <port>] [--host <host>]   MCP server over Streamable HTTP (/mcp)
   pii-shield db-schema                                SQL for the Postgres tables (stdout), e.g. | psql "$DATABASE_URL"
   pii-shield generate-key                             A new vault key (32 bytes, base64) to stdout
+  pii-shield eval --gold <file.jsonl> [--detectors rules,known,ner,all] [--match exact|overlap] [--json] [--misses]
+                  [--fail-below <recall>] [--baseline <report.json> [--max-drop <delta>]]   Recall/precision per type and recognizer
   pii-shield doctor [--connect] [--json] [--host <host>]   Checks the configuration; exit code 1 on errors
 
 Configuration: environment variables (PII_SERVICE_TOKEN, PII_SERVICE_VAULT_KEY, ...), see
@@ -39,6 +44,13 @@ export async function main(
         http: { type: 'boolean' },
         connect: { type: 'boolean' },
         json: { type: 'boolean' },
+        gold: { type: 'string' },
+        detectors: { type: 'string' },
+        match: { type: 'string' },
+        misses: { type: 'boolean' },
+        'fail-below': { type: 'string' },
+        baseline: { type: 'string' },
+        'max-drop': { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -70,6 +82,9 @@ export async function main(
 
     return 0;
   }
+  if (command === 'eval' && positionals.length === 1) {
+    return runEvalCommand(values);
+  }
   if (command === 'doctor' && positionals.length === 1 && values.http === undefined && values.port === undefined) {
     // Findings name variables, never their values: safe to paste into a ticket.
     const findings = await checkServiceConfig(env, { connect: values.connect === true, host: values.host });
@@ -86,7 +101,16 @@ export async function main(
     (command !== 'serve' && command !== 'mcp') ||
     (command === 'serve' && values.http === true) ||
     values.connect !== undefined ||
-    values.json !== undefined
+    values.json !== undefined ||
+    [
+      values.gold,
+      values.detectors,
+      values.match,
+      values.misses,
+      values['fail-below'],
+      values.baseline,
+      values['max-drop'],
+    ].some((v) => v !== undefined)
   ) {
     process.stderr.write(`${USAGE}\n`);
 
@@ -185,4 +209,117 @@ async function loadMcp(optional = false): Promise<{
 
     return null;
   }
+}
+
+interface EvalFlags {
+  gold?: string | undefined;
+  detectors?: string | undefined;
+  match?: string | undefined;
+  json?: boolean | undefined;
+  misses?: boolean | undefined;
+  'fail-below'?: string | undefined;
+  baseline?: string | undefined;
+  'max-drop'?: string | undefined;
+}
+
+const MAX_GOLD_BYTES = 64 * 1024 * 1024;
+
+/** `pii-shield eval`: numbers only, never text of the gold file (docs/eval.md). */
+async function runEvalCommand(flags: EvalFlags): Promise<number> {
+  const fail = (message: string): number => {
+    process.stderr.write(`pii-shield: ${message}\n`);
+
+    return 2;
+  };
+  if (flags.gold === undefined) {
+    return fail('eval needs --gold <file.jsonl>');
+  }
+  const mode = flags.match ?? 'exact';
+  if (mode !== 'exact' && mode !== 'overlap') {
+    return fail('--match must be exact or overlap');
+  }
+  const names = (flags.detectors ?? 'rules,known,all').split(',').map((n) => n.trim());
+  if (names.some((n) => !(RECOGNIZER_NAMES as readonly string[]).includes(n))) {
+    return fail(`--detectors takes ${RECOGNIZER_NAMES.join(', ')} (comma-separated)`);
+  }
+  const rate = (value: string | undefined, flag: string): number | null | undefined => {
+    if (value === undefined) {
+      return undefined;
+    }
+    const n = Number(value);
+
+    return Number.isFinite(n) && n >= 0 && n <= 1 ? n : (fail(`${flag} must be a number from 0 to 1`), null);
+  };
+  const failBelow = rate(flags['fail-below'], '--fail-below');
+  const maxDrop = rate(flags['max-drop'], '--max-drop');
+  if (failBelow === null || maxDrop === null) {
+    return 2;
+  }
+  let gold;
+  try {
+    // A path in an error message is fine; the content never is.
+    if ((await stat(flags.gold)).size > MAX_GOLD_BYTES) {
+      return fail('the gold file is larger than 64 MB');
+    }
+    gold = parseGold(await readFile(flags.gold, 'utf8'));
+  } catch (e) {
+    if (e instanceof GoldFormatError) {
+      return fail(e.message);
+    }
+
+    return fail('the gold file cannot be read');
+  }
+  const available = recognizers();
+  const selected = [];
+  for (const name of names as RecognizerName[]) {
+    const recognizer = available[name];
+    if (recognizer === null) {
+      return fail('the ner recognizer is not available in this build');
+    }
+    selected.push(recognizer);
+  }
+  const report = await runEval(gold, selected, mode);
+  let baseline: Record<string, unknown> | null = null;
+  if (flags.baseline !== undefined) {
+    try {
+      baseline = JSON.parse(await readFile(flags.baseline, 'utf8')) as Record<string, unknown>;
+    } catch {
+      return fail('the baseline report cannot be read');
+    }
+  }
+  process.stdout.write(
+    flags.json === true
+      ? `${JSON.stringify(report, null, 2)}\n`
+      : formatReport(report, { misses: flags.misses === true }),
+  );
+
+  // Gate: recall of the whole system ("all", else the last recognizer) per type and in total.
+  const gated = report.recognizers.find((r) => r.recognizer === 'all') ?? report.recognizers.at(-1);
+  let failed = false;
+  if (failBelow !== undefined && gated !== undefined) {
+    for (const [label, recall] of recalls(gated)) {
+      if (recall < failBelow) {
+        process.stderr.write(`pii-shield: recall of ${label} is below ${String(failBelow)}\n`);
+        failed = true;
+      }
+    }
+  }
+  if (baseline !== null && gated !== undefined) {
+    const before = (baseline['recognizers'] as { recognizer?: string }[] | undefined)?.find(
+      (r) => r.recognizer === gated.recognizer,
+    ) as typeof gated | undefined;
+    if (before === undefined) {
+      return fail('the baseline has no report for the same recognizer');
+    }
+    const previous = new Map(recalls(before));
+    for (const [label, recall] of recalls(gated)) {
+      const old = previous.get(label);
+      if (old !== undefined && old - recall > (maxDrop ?? 0)) {
+        process.stderr.write(`pii-shield: recall of ${label} fell from ${old.toFixed(3)} to ${recall.toFixed(3)}\n`);
+        failed = true;
+      }
+    }
+  }
+
+  return failed ? 1 : 0;
 }
