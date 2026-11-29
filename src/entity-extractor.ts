@@ -183,7 +183,7 @@ export class EntityExtractor {
 
   #resolve(text: string, normalized: string, detected: Entity[]): Entity[] {
     // Filter before propagation (an allowed value must not seed surnames) and after it.
-    let entities = resolveOverlaps(this.#withoutAllowed(detected));
+    let entities = resolveOverlaps(this.#withoutAllowed(yieldToFixedForm(detected)));
     entities = resolveOverlaps(this.#withoutAllowed([...entities, ...propagate(normalized, entities)]));
 
     return normalized === text ? entities : withOriginalValues(text, entities);
@@ -194,6 +194,58 @@ export class EntityExtractor {
       ? entities
       : entities.filter((e) => e.detector === KNOWN_VALUES_DETECTOR || !this.#allowlist.has(e.value));
   }
+}
+
+/** Detector name of the NER detector (src/ner/ner-detector.ts). */
+const NER_DETECTOR = 'ner';
+
+/**
+ * A rule hit of a fixed form (IBAN, tax number, phone, e-mail, plate, birth date, ...) is exact; a NER span is a
+ * guess. Where a NER span overlaps one, the rule hit stays whole and the NER span gives way (#39): it keeps only
+ * the parts outside the hit, so the text around it stays covered. Without NER entities nothing changes, so the
+ * PHP parity of the rule-only system is untouched. Person and address rules are heuristics of the same kind as
+ * NER and keep competing by length.
+ */
+function yieldToFixedForm(entities: Entity[]): Entity[] {
+  const fixed = entities.filter(
+    (e) => e.detector !== NER_DETECTOR && e.type !== EntityType.Person && e.type !== EntityType.Address,
+  );
+  if (fixed.length === 0 || fixed.length === entities.length) {
+    return entities;
+  }
+
+  return entities.flatMap((entity) => {
+    if (entity.detector !== NER_DETECTOR) {
+      return [entity];
+    }
+    let pieces: { start: number; end: number }[] = [{ start: entity.offset, end: entity.offset + entity.value.length }];
+    for (const hit of fixed) {
+      const hitEnd = hit.offset + hit.value.length;
+      pieces = pieces.flatMap((piece) =>
+        hit.offset >= piece.end || hitEnd <= piece.start
+          ? [piece]
+          : [
+              { start: piece.start, end: Math.min(piece.end, hit.offset) },
+              { start: Math.max(piece.start, hitEnd), end: piece.end },
+            ].filter((part) => part.end > part.start),
+      );
+    }
+
+    return pieces.flatMap((piece) => {
+      const raw = entity.value.slice(piece.start - entity.offset, piece.end - entity.offset);
+      const value = raw.replace(/^[\s,;:]+|[\s,;:]+$/gu, '');
+      if (value.length < 2) {
+        return [];
+      }
+      const offset = piece.start + raw.indexOf(value);
+
+      return [
+        piece.start === entity.offset && piece.end === entity.offset + entity.value.length
+          ? entity
+          : { ...entity, value, offset },
+      ];
+    });
+  });
 }
 
 /** Replaces characters that break line- and space-based patterns, one UTF-16 unit for one. */

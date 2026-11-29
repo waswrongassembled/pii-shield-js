@@ -54,6 +54,13 @@ Answer `200` with a JSON list `[{ "start", "end", "label", "score" }]`: offsets 
 `label` one of the requested labels, `score` 0 to 1. Anything else is refused by the library. `GET /v1/health` answers
 `{ "status": "ok" }` without a token.
 
+## NER and rules overlap
+
+The extractor keeps the longer span where two overlap. NER spans are guesses, so a rule hit of a fixed form (IBAN, tax
+number, file number, phone, e-mail, licence plate, birth date, learned types) always wins over an overlapping NER span:
+the hit stays whole and the NER span is cut at it, keeping the parts outside (trimmed of spaces and `,;:`; pieces under
+two characters are dropped). Person and address rules compete with NER by length, as before.
+
 ## HTTP service and CLI
 
 Set `PII_SHIELD_NER_URL` (and `PII_SHIELD_NER_TOKEN`) and the service (`pii-shield serve`, `/mcp` tools) runs the NER
