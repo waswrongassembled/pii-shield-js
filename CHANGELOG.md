@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A NER span no longer displaces an overlapping rule hit of a fixed form (IBAN, tax number, phone, e-mail, plate, birth date, ...) (#39). The rule hit stays whole; the NER span is cut at it and keeps the parts outside, so the text around stays covered. Person and address rules still compete with NER by length. Without NER entities nothing changes (PHP parity of the rule-only system is untouched). See docs/ner.md.
+
 ### Changed
 
 - `PostalAddressDetector` (DE/AT, #31) finds house numbers with a suffix or range (`12a`, `12-14`), Austrian staircase and door (`Stg. 2/Top 5`, `Stiege 2, Tür 14`), `Postfach`, a `c/o` line in front of the street, postcodes with a country prefix (`AT-`, `DE-`), and a one-line address inside running text (after a comma, colon or `wohnhaft`, street word ending in -straße, -weg, -gasse, -platz, ...). A postcode followed by an amount, a time or a month is no address. One-line addresses at the start of a line and everything in an authority's letterhead are treated as before. Deviation from the PHP package, see docs/DEVIATIONS.md.
