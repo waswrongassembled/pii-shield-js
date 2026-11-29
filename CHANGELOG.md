@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `PostalAddressDetector` (DE/AT, #31) finds house numbers with a suffix or range (`12a`, `12-14`), Austrian staircase and door (`Stg. 2/Top 5`, `Stiege 2, Tür 14`), `Postfach`, a `c/o` line in front of the street, postcodes with a country prefix (`AT-`, `DE-`), and a one-line address inside running text (after a comma, colon or `wohnhaft`, street word ending in -straße, -weg, -gasse, -platz, ...). A postcode followed by an amount, a time or a month is no address. One-line addresses at the start of a line and everything in an authority's letterhead are treated as before. Deviation from the PHP package, see docs/DEVIATIONS.md.
 
+### Added
+
+- `pii-shield eval --gold <file.jsonl> [--detectors rules,known,ner,all] [--match exact|overlap] [--json] [--misses] [--fail-below <recall>] [--baseline <report.json> [--max-drop <delta>]]` (#32): recall, precision, missed and false alarms per type (person, address, IBAN, tax number, file number, customer number, organization, other) and per recognizer, plus run time per 1,000 characters. Output is numbers, ids, types and offsets only, never text of the gold file; an invalid gold file is reported by line and rule without a quote. `ner` is not available yet (exit code 2). Synthetic gold set `fixtures/eval/gold.jsonl` (42 letters). See docs/eval.md.
+
 ## [0.4.0] - 2026-11-23
 
 ### Added
