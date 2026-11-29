@@ -42,7 +42,7 @@ A span counts for its type: a detected `FILE_NUMBER` is no hit for a gold `CUSTO
 | ------- | ----------------------------------------------------------------------------------------------- |
 | `rules` | the default regex and checksum detectors                                                        |
 | `known` | only the `knownValues` of each gold line                                                        |
-| `ner`   | the NER detector alone (not available in this build: exit 2)                                    |
+| `ner`   | the NER detector alone (needs `PII_SHIELD_NER_URL` and `_TOKEN`, see docs/ner.md; else exit 2)  |
 | `all`   | the system as it runs: rules, known values, overlap resolution and propagation (and NER if set) |
 
 ## Columns

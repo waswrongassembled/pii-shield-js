@@ -1,5 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import type { ServerResponse } from 'node:http';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ import { EntityType } from '../src/entity-type.js';
 import { GoldFormatError, parseGold } from '../src/eval/gold.js';
 import { formatReport, recognizers, runEval } from '../src/eval/run.js';
 import { categoryOf, scoreDocument } from '../src/eval/score.js';
+import { findWords, mockNer, type MockNer, type NerRequest } from './support/ner-server.js';
 
 // #32: eval tool. Synthetic data only; MARK stands for a personal value that must never be printed.
 const MARK = 'Zzyzx Markierwert';
@@ -256,13 +258,125 @@ describe('pii-shield eval', () => {
     ['unknown match mode', ['eval', '--gold', 'x', '--match', 'fuzzy']],
     ['unknown recognizer', ['eval', '--gold', 'x', '--detectors', 'rules,magic']],
     ['threshold out of range', ['eval', '--gold', 'x', '--fail-below', '2']],
-    ['ner without the NER detector', ['eval', '--gold', 'GOLD', '--detectors', 'ner']],
+    ['ner without PII_SHIELD_NER_URL', ['eval', '--gold', 'GOLD', '--detectors', 'ner']],
     ['eval flags on another command', ['serve', '--gold', 'x']],
   ])('exits 2: %s', async (_case, args) => {
     const argv = args.map((a) => (a === 'GOLD' ? join(dir, 'gold.jsonl') : a));
     await gold();
 
     expect(await main(argv, {})).toBe(2);
+  });
+
+  describe('--detectors ner (PII_SHIELD_NER_*)', () => {
+    const TOKEN = 'n'.repeat(40);
+    // A person no rule and no known value finds, next to an IBAN only the rules find.
+    const NER_GOLD = line('n-1', `Der Vorgang betrifft ${MARK}, IBAN ${IBAN}.`, [
+      [MARK, 'PERSON'],
+      [IBAN, 'IBAN'],
+    ]);
+    let ner: MockNer | undefined;
+    afterEach(async () => {
+      await ner?.close();
+      ner = undefined;
+    });
+    const recallOf = (json: string, recognizer: string, category: string): number | null => {
+      const report = JSON.parse(json) as {
+        recognizers: { recognizer: string; categories: Record<string, { recall: number | null }> }[];
+      };
+
+      return report.recognizers.find((r) => r.recognizer === recognizer)?.categories[category]?.recall ?? null;
+    };
+
+    it('measures the NER detector alone and inside "all", with the numbers of the service answer', async () => {
+      ner = await mockNer((request) => findWords(request.body.text, { [MARK]: 'person' }));
+      const env = { PII_SHIELD_NER_URL: ner.url, PII_SHIELD_NER_TOKEN: TOKEN };
+      const file = await gold(NER_GOLD);
+
+      expect(await main(['eval', '--gold', file, '--detectors', 'rules,ner,all', '--json'], env)).toBe(0);
+
+      expect(recallOf(out, 'rules', 'person')).toBe(0);
+      expect(recallOf(out, 'ner', 'person')).toBe(1);
+      expect(recallOf(out, 'all', 'person')).toBe(1);
+      expect(recallOf(out, 'ner', 'iban')).toBe(0); // the NER detector alone knows no IBAN
+      expect(ner.requests.length).toBeGreaterThan(0);
+      expect(ner.requests.every((r) => r.authorization === `Bearer ${TOKEN}`)).toBe(true);
+    });
+
+    it('the default recognizers include NER in "all" once the URL is set, and the output has no text or token', async () => {
+      ner = await mockNer((request) => findWords(request.body.text, { [MARK]: 'person' }));
+      const env = { PII_SHIELD_NER_URL: ner.url, PII_SHIELD_NER_TOKEN: TOKEN };
+
+      expect(await main(['eval', '--gold', await gold(NER_GOLD), '--json', '--misses'], env)).toBe(0);
+
+      expect(recallOf(out, 'all', 'person')).toBe(1);
+      expect(out + err).not.toContain(MARK);
+      expect(out + err).not.toContain(TOKEN);
+      expect(out + err).not.toContain(ner.url);
+    });
+
+    it('without a URL, "ner" is an error that names the variables; "all" stays the system without NER', async () => {
+      const file = await gold(NER_GOLD);
+
+      expect(await main(['eval', '--gold', file, '--detectors', 'ner'], {})).toBe(2);
+      expect(err).toContain('PII_SHIELD_NER_URL');
+      expect(out).toBe('');
+
+      err = '';
+      expect(await main(['eval', '--gold', file, '--detectors', 'all', '--json'], {})).toBe(0);
+      expect(recallOf(out, 'all', 'person')).toBe(0);
+    });
+
+    it('a URL without a token is a configuration error (exit 2), without the URL in the message', async () => {
+      expect(
+        await main(['eval', '--gold', await gold(NER_GOLD), '--detectors', 'ner'], {
+          PII_SHIELD_NER_URL: 'http://ner.invalid:8089',
+        }),
+      ).toBe(2);
+      expect(err).toContain('PII_SHIELD_NER_TOKEN');
+      expect(err).not.toContain('ner.invalid');
+    });
+
+    it.each<[string, (request: NerRequest, response: ServerResponse) => 'handled']>([
+      [
+        'an HTTP error',
+        (_r, res) => {
+          res.statusCode = 500;
+          res.end('{}');
+
+          return 'handled';
+        },
+      ],
+      [
+        'an answer outside the contract',
+        (_r, res) => {
+          res.setHeader('content-type', 'application/json').end('{"not":"a list"}');
+
+          return 'handled';
+        },
+      ],
+    ])('fails closed on %s: exit 2, no report, no text', async (_case, reply) => {
+      ner = await mockNer(reply);
+      const env = { PII_SHIELD_NER_URL: ner.url, PII_SHIELD_NER_TOKEN: TOKEN };
+
+      expect(await main(['eval', '--gold', await gold(NER_GOLD), '--detectors', 'rules,ner'], env)).toBe(2);
+
+      expect(out).toBe('');
+      expect(err).toContain('NER service');
+      expect(err).toContain('No report was written');
+      expect(err + out).not.toContain(MARK);
+      expect(err).not.toContain(TOKEN);
+    });
+
+    it('fails closed when the service is not reachable', async () => {
+      ner = await mockNer(() => []);
+      const env = { PII_SHIELD_NER_URL: ner.url, PII_SHIELD_NER_TOKEN: TOKEN };
+      await ner.close();
+      ner = undefined;
+
+      expect(await main(['eval', '--gold', await gold(NER_GOLD), '--detectors', 'ner'], env)).toBe(2);
+      expect(out).toBe('');
+      expect(err).toContain('could not be reached');
+    });
   });
 
   it('an invalid gold file gives exit 2 and a message without its content', async () => {
