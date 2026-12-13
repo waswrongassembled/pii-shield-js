@@ -260,7 +260,7 @@ describe('ServiceApi', () => {
     [{}, '"text" must be a string.'],
     [{ text: null }, '"text" must be a string.'],
     [{ text: ['x'] }, '"text" must be a string.'],
-    [{ text: 'x'.repeat(100_001) }, '"text" is longer than 100000 characters.'],
+    [{ text: 'x'.repeat(1_000_001) }, '"text" is longer than 1000000 characters.'],
     [{ text: 'x', detection: 'fast' }, '"detection" must be "regex", "model" or "both".'],
     [{ text: 42, detection: 'fast' }, '"detection" must be "regex", "model" or "both".'],
     [{ text: 'x', types: ['SVNR', 'NAME'] }, 'Unknown type "NAME".'],
@@ -272,7 +272,7 @@ describe('ServiceApi', () => {
   });
 
   it('counts the text length in code points', async () => {
-    expect((await api.operation('mask', { text: '😀'.repeat(100_000) })).status).toBe(200);
+    expect((await api.operation('mask', { text: '😀'.repeat(1_000_000) })).status).toBe(200);
   });
 
   it('accepts null as a missing field and a JSON object as a list (PHP arrays)', async () => {

@@ -127,6 +127,10 @@ The PHP package has no type for identity card, passport and driving licence numb
 
 Findings of the guessing detectors (NER, model, salutation, postal address) that consist only of field labels or role words ("Name", "Anschrift", "Empfänger", "Frau Kundin") or blank form lines are dropped, and labels around a value are cut off (`src/detectors/label-words.ts`). PHP reports some of these from its salutation rule. Known values and patterns of fixed form are not affected.
 
+## Long texts in the service (Node only)
+
+The service accepts texts of up to 1,000,000 characters (PHP: 100,000). Patterns run over the whole text; the model and NER get it in sections of 20,000 with an overlap, each with its own time limit, so placeholders stay the same for the whole text. A request body is still limited by `PII_SERVICE_MAX_BODY_BYTES` (2 MiB), which a long text with many non-ASCII characters can reach first.
+
 ## Model-based detection is async
 
 PHP's `ModelDetector` is a synchronous `DetectorInterface`. Model calls are async in Node, so `ModelDetector` is an `AsyncDetector` (`async: true`, `detect(text, { signal })` returns a Promise). `EntityExtractor.extractAsync()`, `PiiShield.redactAsync()`, `PiiShield.redactToVault()` and `PiiMasker.maskAsync()` run it next to the synchronous detectors (same results for the same findings); `extract()`, `redact()` and `mask()` throw a `TypeError` when an async detector is configured, before anything is sent. `redactToVault()` uses the async extraction for every detector set.
