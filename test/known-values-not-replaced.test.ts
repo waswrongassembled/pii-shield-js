@@ -60,3 +60,14 @@ describe('a known value spelled exactly as given is always replaced', () => {
     expect(redact('Erika Beispielhaft, Erika Beispiel2', [person])).toBe('Erika Beispielhaft, Erika Beispiel2');
   });
 });
+
+describe('many occurrences of a known value', () => {
+  it('stay fast', () => {
+    const text = 'Erika Beispiel schreibt. '.repeat(40_000);
+    const started = performance.now();
+    const result = new PiiShield({ detectors: [], knownValues: [person] }).redact(text);
+
+    expect(result.entities).toHaveLength(40_000);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});

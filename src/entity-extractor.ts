@@ -266,30 +266,38 @@ function coverKnownValues(entities: Entity[], detected: readonly Entity[]): Enti
     .filter((e) => e.detector === KNOWN_VALUES_DETECTOR)
     .sort((a, b) => b.value.length - a.value.length || a.offset - b.offset);
   const result = [...entities];
+  // The covered positions, as in resolveOverlaps(): the cost is the length of the known findings.
+  const covered = new Set<number>();
+  const cover = (e: Entity): void => {
+    for (let i = e.offset; i < e.offset + e.value.length; i++) {
+      covered.add(i);
+    }
+  };
+  if (known.length > 0) {
+    entities.forEach(cover);
+  }
   for (const hit of known) {
-    const hitEnd = hit.offset + hit.value.length;
-    let at = hit.offset;
     const gaps: [number, number][] = [];
-    const overlapping = result
-      .filter((e) => e.offset < hitEnd && e.offset + e.value.length > hit.offset)
-      .sort((a, b) => a.offset - b.offset);
-    for (const other of overlapping) {
-      if (other.offset > at) {
-        gaps.push([at, other.offset]);
+    let taken = false;
+    for (let i = hit.offset; i < hit.offset + hit.value.length; i++) {
+      if (covered.has(i)) {
+        taken = true;
+      } else if (gaps.at(-1)?.[1] === i) {
+        gaps[gaps.length - 1] = [gaps.at(-1)?.[0] ?? i, i + 1];
+      } else {
+        gaps.push([i, i + 1]);
       }
-      at = Math.max(at, other.offset + other.value.length);
     }
-    if (at < hitEnd) {
-      gaps.push([at, hitEnd]);
-    }
-    if (overlapping.length === 0) {
-      continue; // nothing competed: resolveOverlaps() kept or the allowlist never applies to it
+    if (!taken) {
+      continue; // nothing competed: resolveOverlaps() kept it
     }
     for (const [from, to] of gaps) {
       const raw = hit.value.slice(from - hit.offset, to - hit.offset);
       const value = raw.replace(EDGES, '');
       if (HAS_LETTER_OR_DIGIT.test(value)) {
-        result.push({ ...hit, value, offset: from + raw.indexOf(value) });
+        const piece = { ...hit, value, offset: from + raw.indexOf(value) };
+        cover(piece);
+        result.push(piece);
       }
     }
   }
