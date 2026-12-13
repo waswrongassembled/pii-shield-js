@@ -157,6 +157,63 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
         '502': { $ref: '#/components/responses/DetectionFailed' }
 
+  /v1/verify:
+    post:
+      tags: [Redaction]
+      summary: Check a text for personal data that is still in it
+      description: |
+        A second look without NER, model and learned types: only the deterministic patterns for IBAN, tax
+        number, SVNR, identity documents, birth date, phone and e-mail, plus `knownValues`. Placeholders do
+        not count. The answer holds types and positions (UTF-16 code units), never a value. Nothing is stored.
+        `clean` says that these checks found nothing, not that the text is free of personal data.
+      operationId: verify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, description: Same length limit as for redact. }
+                knownValues:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [value, type]
+                    properties:
+                      value: { type: string }
+                      type: { $ref: '#/components/schemas/EntityType' }
+                allowlist: { type: array, items: { type: string } }
+                keepAuthorityContacts: { type: boolean, default: true }
+            example:
+              text: '⟦PERSON_1⟧, SVNR 4568 150392'
+      responses:
+        '200':
+          description: Result of the check
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clean, findings]
+                properties:
+                  clean: { type: boolean }
+                  findings:
+                    type: array
+                    items:
+                      type: object
+                      required: [type, start, end]
+                      properties:
+                        type: { type: string }
+                        start: { type: integer }
+                        end: { type: integer }
+              example:
+                clean: false
+                findings: [{ type: SVNR, start: 17, end: 28 }]
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /v1/learn:
     post:
       tags: [Learning]

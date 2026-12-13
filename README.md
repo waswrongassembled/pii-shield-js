@@ -70,6 +70,10 @@ shield.redact('JUERGEN MUELLER, Kundennr. KD-99812').redactedText; // '⟦PERSON
 
 A short value never matches inside a longer word (`Ali` not in `Alibi`), known values win over the `allowlist`, and they are only held by that instance: never stored, learned or logged. The HTTP service takes the same list as `knownValues` in the body of `/v1/redact` and `/v1/mask`, for that request only. Limits: 500 values of 2–200 characters.
 
+### Residual check
+
+A second, independent look at a text before it leaves: `checkResidual(text, { knownValues, allowlist })` runs only the deterministic patterns (IBAN, tax number, SVNR, identity documents, birth date, phone, e-mail) and the known values, without name or address recognition. Placeholders do not count. It returns `{ clean, findings: [{ type, start, end }] }` without any value; the service offers the same as `POST /v1/verify`. `clean` means these checks found nothing, not that the text is free of personal data.
+
 ## Masking
 
 Irreversible replacement, for logs or analytics. IBANs and phone numbers stay partly visible by default.
