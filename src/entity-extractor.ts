@@ -11,6 +11,7 @@ import { EmailDetector } from './detectors/email.js';
 import { FileNumberDetector } from './detectors/file-number.js';
 import { IbanDetector } from './detectors/iban.js';
 import { IdDocumentDetector } from './detectors/id-document.js';
+import { withoutLabelWords } from './detectors/label-words.js';
 import { KNOWN_VALUES_DETECTOR, type KnownValue, KnownValuesDetector } from './detectors/known-values.js';
 import { LicensePlateDetector } from './detectors/license-plate.js';
 import { PhoneDetector } from './detectors/phone.js';
@@ -185,7 +186,7 @@ export class EntityExtractor {
 
   #resolve(text: string, normalized: string, detected: Entity[]): Entity[] {
     // Filter before propagation (an allowed value must not seed surnames) and after it.
-    let entities = resolveOverlaps(this.#withoutAllowed(yieldToFixedForm(detected)));
+    let entities = resolveOverlaps(this.#withoutAllowed(yieldToFixedForm(withoutLabelWords(detected))));
     entities = resolveOverlaps(this.#withoutAllowed([...entities, ...propagate(normalized, entities)]));
     entities = coverKnownValues(entities, detected);
 

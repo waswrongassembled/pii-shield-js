@@ -123,6 +123,10 @@ Fixture letter `03-anonymverfuegung` (PHP: model-only) now finds `Gartengasse 5,
 
 The PHP package has no type for identity card, passport and driving licence numbers. This package adds `ID_DOCUMENT` and `IdDocumentDetector` (DE/AT, part of the default detectors), so a text with such a number after a context word gives one entity more than in PHP. The model prompt stays PHP's: the model reports these as `ID_NUMBER`.
 
+## Labels and role words are not findings (Node only)
+
+Findings of the guessing detectors (NER, model, salutation, postal address) that consist only of field labels or role words ("Name", "Anschrift", "Empfänger", "Frau Kundin") or blank form lines are dropped, and labels around a value are cut off (`src/detectors/label-words.ts`). PHP reports some of these from its salutation rule. Known values and patterns of fixed form are not affected.
+
 ## Model-based detection is async
 
 PHP's `ModelDetector` is a synchronous `DetectorInterface`. Model calls are async in Node, so `ModelDetector` is an `AsyncDetector` (`async: true`, `detect(text, { signal })` returns a Promise). `EntityExtractor.extractAsync()`, `PiiShield.redactAsync()`, `PiiShield.redactToVault()` and `PiiMasker.maskAsync()` run it next to the synchronous detectors (same results for the same findings); `extract()`, `redact()` and `mask()` throw a `TypeError` when an async detector is configured, before anything is sent. `redactToVault()` uses the async extraction for every detector set.
