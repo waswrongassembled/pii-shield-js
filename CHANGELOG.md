@@ -5,19 +5,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Fixed
-
-- A NER span no longer displaces an overlapping rule hit of a fixed form (IBAN, tax number, phone, e-mail, plate, birth date, ...) (#39). The rule hit stays whole; the NER span is cut at it and keeps the parts outside, so the text around stays covered. Person and address rules still compete with NER by length. Without NER entities nothing changes (PHP parity of the rule-only system is untouched). See docs/ner.md.
-
-### Changed
-
-- `PostalAddressDetector` (DE/AT, #31) finds house numbers with a suffix or range (`12a`, `12-14`), Austrian staircase and door (`Stg. 2/Top 5`, `Stiege 2, Tür 14`), `Postfach`, a `c/o` line in front of the street, postcodes with a country prefix (`AT-`, `DE-`), and a one-line address inside running text (after a comma, colon or `wohnhaft`, street word ending in -straße, -weg, -gasse, -platz, ...). A postcode followed by an amount, a time or a month is no address. One-line addresses at the start of a line and everything in an authority's letterhead are treated as before. Deviation from the PHP package, see docs/DEVIATIONS.md.
+## [0.5.0] - 2026-12-13
 
 ### Added
 
+- `ID_DOCUMENT` (placeholder `⟦ID_DOCUMENT_1⟧`) and `IdDocumentDetector`, part of the default detectors: identity card, passport and driving licence numbers of Germany and Austria after a context word; the German 7-3-1 check digit raises the confidence, a wrong one does not drop the finding (#41).
+- `checkResidual(text, { knownValues, allowlist, keepAuthorityContacts })` and `POST /v1/verify`: a second look without NER, model or learned types, only deterministic patterns and known values. Placeholders do not count; the result holds types and positions, never values (#42).
 - `pii-shield eval --gold <file.jsonl> [--detectors rules,known,ner,all] [--match exact|overlap] [--json] [--misses] [--fail-below <recall>] [--baseline <report.json> [--max-drop <delta>]]` (#32): recall, precision, missed and false alarms per type (person, address, IBAN, tax number, file number, customer number, organization, other) and per recognizer, plus run time per 1,000 characters. Output is numbers, ids, types and offsets only, never text of the gold file; an invalid gold file is reported by line and rule without a quote. `ner` needs the NER service (see below). Synthetic gold set `fixtures/eval/gold.jsonl` (42 letters). See docs/eval.md.
 - `nerDetector({ url, token, labels, threshold, timeoutMs, chunkSize })` (#30): an async detector that asks a NER service for names, addresses and (optionally) organizations. Long texts go out in overlapping chunks; fail closed (unreachable, timeout, HTTP error, unusable answer: `DetectionError`); no plain text, URL or token in messages, no `cause`. `NER_LABELS`, `DEFAULT_NER_LABELS`. Server: `PII_SHIELD_NER_URL` (+ `PII_SHIELD_NER_TOKEN`, `_LABELS`, `_THRESHOLD`, `_TIMEOUT_MS`) adds it to `"detection": "model" | "both"`; `pii-shield doctor` checks it (`--connect` calls the sidecar's `/v1/health`). The GLiNER sidecar is in `ner/` (Python, own Dockerfile, model pinned by commit at build time, no network at run time, no text in logs). See docs/ner.md.
 - `pii-shield eval --detectors ner`: measures the NER detector, configured from `PII_SHIELD_NER_URL`/`_TOKEN`/`_LABELS`/`_THRESHOLD`/`_TIMEOUT_MS`; with a URL set, `all` includes it. Without a URL, `ner` is an error (exit 2). Fail closed: an unreachable or misbehaving service ends the run with exit 2 and no report. No text, URL or token in the output. See docs/ner.md.
+
+### Changed
+
+- Known values also match variants of punctuation, hyphens and spacing, words divided at a line end and differently grouped numbers; `_` separates words (#43).
+- The service accepts texts of up to 1,000,000 characters (before: 100,000) and gives the model or NER service the text in sections, each with its own time limit (#45).
+- `PostalAddressDetector` (DE/AT, #31) finds house numbers with a suffix or range (`12a`, `12-14`), Austrian staircase and door (`Stg. 2/Top 5`, `Stiege 2, Tür 14`), `Postfach`, a `c/o` line in front of the street, postcodes with a country prefix (`AT-`, `DE-`), and a one-line address inside running text (after a comma, colon or `wohnhaft`, street word ending in -straße, -weg, -gasse, -platz, ...). A postcode followed by an amount, a time or a month is no address. One-line addresses at the start of a line and everything in an authority's letterhead are treated as before. Deviation from the PHP package, see docs/DEVIATIONS.md.
+
+### Fixed
+
+- A known value no longer stays in the text when another finding overlaps a part of it, nor because of decomposed accents, soft hyphens or zero-width characters (#43).
+- Field labels, role words and blank form lines reported by a guessing detector (NER, model, salutation, address) give no placeholder (#44).
+- A NER span no longer displaces an overlapping rule hit of a fixed form (IBAN, tax number, phone, e-mail, plate, birth date, ...) (#39). The rule hit stays whole; the NER span is cut at it and keeps the parts outside, so the text around stays covered. Person and address rules still compete with NER by length. Without NER entities nothing changes (PHP parity of the rule-only system is untouched). See docs/ner.md.
 
 ## [0.4.0] - 2026-11-23
 
@@ -86,7 +94,8 @@ Privacy and crash bugs of the PHP package are fixed rather than reproduced: name
 - `@waswrongassembled/pii-shield/mcp` (peer `@modelcontextprotocol/sdk`): the MCP tools `redact_text`, `restore_text`, `mask_text`, `learn_entity_type` and `list_entity_types` over STDIO and Streamable HTTP.
 - `pii-shield` CLI: `pii-shield serve`, `pii-shield mcp [--http]`, configured with PHP's environment variables.
 
-[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.1.1...v0.2.0
