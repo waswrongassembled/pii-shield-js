@@ -43,7 +43,7 @@ Every API difference that changes observable behaviour (not just shape) goes int
 1. **Placeholder:**
    - Canonical form `⟦TYPE_N⟧`; the type is the `EntityType` value or a learned name.
    - Restore accepts the tolerant variants, e.g. `[[type n]]` or `⟦TYPE\_N⟧` (port `Placeholder::TOLERANT_PATTERN`).
-2. **EntityType values:** `PERSON ADDRESS SVNR IBAN TAX_NUMBER FILE_NUMBER EMAIL PHONE BIRTH_DATE LICENSE_PLATE ID_NUMBER CREDIT_CARD IP_ADDRESS HEALTH OTHER`.
+2. **EntityType values:** `PERSON ADDRESS SVNR IBAN TAX_NUMBER FILE_NUMBER EMAIL PHONE BIRTH_DATE LICENSE_PLATE ID_NUMBER CREDIT_CARD IP_ADDRESS HEALTH OTHER` (plus `ID_DOCUMENT`, added by this package, see DEVIATIONS).
 3. **Vault payload:**
    - Format: `nonce(24) || XChaCha20-Poly1305-IETF(ciphertext+tag)`.
    - AAD is the vault id; the plaintext is the JSON object `{placeholder: original}`.

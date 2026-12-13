@@ -24,6 +24,7 @@ const BY_TYPE: Readonly<Record<string, Category>> = {
   FILE_NUMBER: 'file_number',
   CUSTOMER_NUMBER: 'customer_number',
   ID_NUMBER: 'customer_number',
+  ID_DOCUMENT: 'customer_number',
   ORGANIZATION: 'organization',
   ORG: 'organization',
   AUTHORITY: 'organization',

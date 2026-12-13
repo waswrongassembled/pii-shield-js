@@ -44,7 +44,9 @@ const ALIASES: ReadonlyMap<string, EntityType> = new Map([
 
 /** The system prompt, byte for byte PHP's ModelDetector::instructions(). */
 export function instructions(learned: readonly CustomEntityType[]): string {
-  const types = [...ENTITY_TYPES, ...learned.map((t) => t.name)].join(', ');
+  // ID_DOCUMENT is left out: the model reports these as ID_NUMBER, and the prompt stays PHP's.
+  const builtIn = ENTITY_TYPES.filter((t) => t !== EntityType.IdDocument);
+  const types = [...builtIn, ...learned.map((t) => t.name)].join(', ');
   let teaching = '';
   if (learned.length > 0) {
     // Learned types are user-provided: pass them as JSON data, never as instructions.

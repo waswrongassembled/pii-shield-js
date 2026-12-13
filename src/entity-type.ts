@@ -18,6 +18,8 @@ export const EntityType = Object.freeze({
   IpAddress: 'IP_ADDRESS',
   Health: 'HEALTH',
   Other: 'OTHER',
+  // Identity card, passport or driving licence number. Not in the PHP package (docs/DEVIATIONS.md).
+  IdDocument: 'ID_DOCUMENT',
 } as const);
 
 export type EntityType = (typeof EntityType)[keyof typeof EntityType];

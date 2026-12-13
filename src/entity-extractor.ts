@@ -10,6 +10,7 @@ import { BirthDateDetector } from './detectors/birth-date.js';
 import { EmailDetector } from './detectors/email.js';
 import { FileNumberDetector } from './detectors/file-number.js';
 import { IbanDetector } from './detectors/iban.js';
+import { IdDocumentDetector } from './detectors/id-document.js';
 import { KNOWN_VALUES_DETECTOR, type KnownValue, KnownValuesDetector } from './detectors/known-values.js';
 import { LicensePlateDetector } from './detectors/license-plate.js';
 import { PhoneDetector } from './detectors/phone.js';
@@ -65,6 +66,7 @@ export function defaultDetectors(): Detector[] {
     new PhoneDetector(),
     new BirthDateDetector(),
     new FileNumberDetector(),
+    new IdDocumentDetector(),
     new LicensePlateDetector(),
     new SalutationPersonDetector(),
     new PostalAddressDetector(),

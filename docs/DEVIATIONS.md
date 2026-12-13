@@ -119,6 +119,10 @@ Fixture letter `03-anonymverfuegung` (PHP: model-only) now finds `Gartengasse 5,
 
 `nerDetector()` and the Python sidecar `ner/` have no PHP counterpart. It is an async detector with the failure semantics of the model detector (`DetectionError`, fail closed). See [ner.md](ner.md).
 
+## Identity documents: `ID_DOCUMENT` (Node only)
+
+The PHP package has no type for identity card, passport and driving licence numbers. This package adds `ID_DOCUMENT` and `IdDocumentDetector` (DE/AT, part of the default detectors), so a text with such a number after a context word gives one entity more than in PHP. The model prompt stays PHP's: the model reports these as `ID_NUMBER`.
+
 ## Model-based detection is async
 
 PHP's `ModelDetector` is a synchronous `DetectorInterface`. Model calls are async in Node, so `ModelDetector` is an `AsyncDetector` (`async: true`, `detect(text, { signal })` returns a Promise). `EntityExtractor.extractAsync()`, `PiiShield.redactAsync()`, `PiiShield.redactToVault()` and `PiiMasker.maskAsync()` run it next to the synchronous detectors (same results for the same findings); `extract()`, `redact()` and `mask()` throw a `TypeError` when an async detector is configured, before anything is sent. `redactToVault()` uses the async extraction for every detector set.
