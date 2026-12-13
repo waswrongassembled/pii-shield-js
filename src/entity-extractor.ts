@@ -187,6 +187,7 @@ export class EntityExtractor {
     // Filter before propagation (an allowed value must not seed surnames) and after it.
     let entities = resolveOverlaps(this.#withoutAllowed(yieldToFixedForm(detected)));
     entities = resolveOverlaps(this.#withoutAllowed([...entities, ...propagate(normalized, entities)]));
+    entities = coverKnownValues(entities, detected);
 
     return normalized === text ? entities : withOriginalValues(text, entities);
   }
@@ -248,6 +249,52 @@ function yieldToFixedForm(entities: Entity[]): Entity[] {
       ];
     });
   });
+}
+
+const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+const EDGES = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
+/**
+ * A known value must not stay in the text because another finding overlaps a part of it (the longer span wins
+ * in resolveOverlaps()): whatever of it no finding covers becomes a finding of its own.
+ *
+ * @param entities the resolved findings, sorted by offset
+ * @param detected all findings, including the known values that lost
+ */
+function coverKnownValues(entities: Entity[], detected: readonly Entity[]): Entity[] {
+  const known = detected
+    .filter((e) => e.detector === KNOWN_VALUES_DETECTOR)
+    .sort((a, b) => b.value.length - a.value.length || a.offset - b.offset);
+  const result = [...entities];
+  for (const hit of known) {
+    const hitEnd = hit.offset + hit.value.length;
+    let at = hit.offset;
+    const gaps: [number, number][] = [];
+    const overlapping = result
+      .filter((e) => e.offset < hitEnd && e.offset + e.value.length > hit.offset)
+      .sort((a, b) => a.offset - b.offset);
+    for (const other of overlapping) {
+      if (other.offset > at) {
+        gaps.push([at, other.offset]);
+      }
+      at = Math.max(at, other.offset + other.value.length);
+    }
+    if (at < hitEnd) {
+      gaps.push([at, hitEnd]);
+    }
+    if (overlapping.length === 0) {
+      continue; // nothing competed: resolveOverlaps() kept or the allowlist never applies to it
+    }
+    for (const [from, to] of gaps) {
+      const raw = hit.value.slice(from - hit.offset, to - hit.offset);
+      const value = raw.replace(EDGES, '');
+      if (HAS_LETTER_OR_DIGIT.test(value)) {
+        result.push({ ...hit, value, offset: from + raw.indexOf(value) });
+      }
+    }
+  }
+
+  return result.sort((a, b) => a.offset - b.offset);
 }
 
 /** Replaces characters that break line- and space-based patterns, one UTF-16 unit for one. */

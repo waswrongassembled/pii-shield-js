@@ -1,7 +1,8 @@
 import type { Detector } from '../detector.js';
 import { createEntity, type Entity } from '../entity.js';
 import { type EntityType, isEntityType } from '../entity-type.js';
-import { codePointLength, SPACE, WORD_END, WORD_START } from '../internal/pcre.js';
+import { fold } from '../internal/fold.js';
+import { codePointLength, SPACE } from '../internal/pcre.js';
 
 /** A value the caller already knows to be personal data, e.g. the account holder's name. */
 export interface KnownValue {
@@ -14,6 +15,9 @@ export const KNOWN_VALUES_DETECTOR = 'known-values';
 
 const UMLAUTS: Readonly<Record<string, string>> = { ä: 'a', ö: 'o', ü: 'u' };
 const SYNTAX = /[\\^$.*+?()[\]{}|/]/gu;
+/** Word boundaries of known values. Unlike elsewhere "_" separates: "Scan_Erika Beispiel_2026". */
+const BOUNDARY_BEFORE = String.raw`(?<![\p{L}\p{N}\p{Mn}])`;
+const BOUNDARY_AFTER = String.raw`(?![\p{L}\p{N}\p{Mn}])`;
 const LIST_MESSAGE = 'knownValues must be a list of { value, type } objects.';
 
 interface Needle {
@@ -56,7 +60,10 @@ export class KnownValuesDetector implements Detector {
       const { value, type } = checked(item);
       const key = `${type}\0${value.toLowerCase()}`;
       if (!needles.has(key)) {
-        needles.set(key, { pattern: new RegExp(`${WORD_START}(?:${pattern(value)})${WORD_END}`, 'giu'), type });
+        needles.set(key, {
+          pattern: new RegExp(`${BOUNDARY_BEFORE}(?:${pattern(value)})${BOUNDARY_AFTER}`, 'giu'),
+          type,
+        });
       }
     }
     this.#needles = [...needles.values()];
@@ -69,10 +76,18 @@ export class KnownValuesDetector implements Detector {
 
   detect(text: string): Entity[] {
     const entities: Entity[] = [];
+    const folded = fold(text);
     for (const { pattern, type } of this.#needles) {
-      for (const match of text.matchAll(pattern)) {
+      for (const match of folded.text.matchAll(pattern)) {
+        const [start, end] = folded.original(match.index, match.index + match[0].length);
         entities.push(
-          createEntity({ type, value: match[0], offset: match.index, confidence: 1, detector: KNOWN_VALUES_DETECTOR }),
+          createEntity({
+            type,
+            value: text.slice(start, end),
+            offset: start,
+            confidence: 1,
+            detector: KNOWN_VALUES_DETECTOR,
+          }),
         );
       }
     }
