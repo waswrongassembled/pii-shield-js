@@ -86,7 +86,7 @@ paths:
               type: object
               required: [text, vaultId]
               properties:
-                text: { type: string, maxLength: 100000 }
+                text: { type: string, maxLength: 1000000 }
                 vaultId: { type: string, pattern: '^[0-9a-f]{32}$' }
             example:
               text: 'Sehr geehrter ⟦person 1⟧, Ihre SVNR ist **⟦SVNR\_1⟧**. Konto ⟦IBAN_9⟧?'
@@ -357,7 +357,7 @@ components:
       type: object
       required: [text]
       properties:
-        text: { type: string, maxLength: 100000 }
+        text: { type: string, maxLength: 1000000 }
         detection:
           type: string
           enum: [regex, model, both]

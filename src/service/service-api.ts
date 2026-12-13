@@ -9,6 +9,7 @@ import { defaultDetectors } from '../entity-extractor.js';
 import { isEntityType } from '../entity-type.js';
 import { DetectionError, LearningError, PiiShieldError, VaultError } from '../errors.js';
 import { codePointLength } from '../internal/pcre.js';
+import { inSections } from '../internal/sections.js';
 import type { EntityLearner } from '../learning/entity-learner.js';
 import { PiiMasker } from '../pii-masker.js';
 import { PiiShield } from '../pii-shield.js';
@@ -88,7 +89,7 @@ class BadRequest extends Error {}
  * resolves them. Errors never contain personal data; model errors are generic (details go to onError).
  */
 export class ServiceApi {
-  static readonly MAX_TEXT_LENGTH = 100_000;
+  static readonly MAX_TEXT_LENGTH = 1_000_000;
   static readonly DEFAULT_VAULT_TTL = 900;
 
   readonly #vault: Vault;
@@ -346,7 +347,9 @@ export class ServiceApi {
       if (this.#modelDetector === undefined) {
         throw new LearningError('Model-based detection is not configured on this server.');
       }
-      detectors.push(this.#modelDetector());
+      const model = this.#modelDetector();
+      // Long texts go to the model section by section, so that its time limit counts per section.
+      detectors.push(isAsyncDetector(model) ? inSections(model) : model);
     }
 
     if (field(body, 'types') === undefined) {
