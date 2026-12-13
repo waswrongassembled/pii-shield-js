@@ -66,3 +66,23 @@ describe('known values: variants of punctuation, hyphens, spaces and case', () =
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });
+
+describe('known values with other characters between their parts', () => {
+  it.each([
+    ['erika.beispiel@example.com', 'an erika.beispiel@example.com,'],
+    ['Erika+Beispiel@example.com', 'an erika+beispiel@example.com,'],
+    ['Beispiel #4417', 'an Beispiel #4417,'],
+    ['Muster+Sohn', 'an MUSTER+SOHN,'],
+    ['=Muster=', 'an =Muster=,'],
+    ['KD_4417093', 'an KD_4417093,'],
+    ['(0664) 1234567', 'an (0664) 1234567,'],
+    ['4417093#2026', 'an 4417093#2026,'],
+    ['4417093,50', 'an 4417093,50,'],
+  ])('%j is found where it is written like that', (value, text) => {
+    expect(redact(value, text, EntityType.Other)).toBe('an ⟦OTHER_1⟧,');
+  });
+
+  it('does not treat such a character as a space', () => {
+    expect(redact('erika@example.com', 'erika example com', EntityType.Email)).toBe('erika example com');
+  });
+});

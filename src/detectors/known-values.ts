@@ -142,7 +142,10 @@ const PUNCTUATION = String.raw`[\p{Pd}.,;:'’/()&_]`;
 const OPTIONAL_GAP = `${SPACE}*(?:${PUNCTUATION}{1,2}${SPACE}*){0,2}`;
 const GAP = `(?=${SPACE}|${PUNCTUATION})${OPTIONAL_GAP}`;
 /** Between the characters of a number-like value: "0664/123 45 67", "AT61 1904 ...". */
-const IDENTIFIER_GAP = String.raw`[${SPACE_CHARS}\p{Pd}./]{0,3}`;
+const IDENTIFIER_GAP = String.raw`[${SPACE_CHARS}\p{Pd}./_()]{0,3}`;
+/** What a gap stands in for. Any other character of a value ("@", "+", "#") must be in the text as well. */
+const PHRASE_SEPARATORS = new RegExp(String.raw`[${SPACE_CHARS}\p{Pd}.,;:'’/()&_]+`, 'gu');
+const IDENTIFIER_SEPARATORS = new RegExp(String.raw`[${SPACE_CHARS}\p{Pd}./_()]+`, 'gu');
 /** A word divided at the end of a line. */
 const HYPHENATION = String.raw`(?:[\-‐]\r?\n[ \t]*)?`;
 const WORDS = /[\p{L}\p{M}\p{N}]+/gu;
@@ -164,7 +167,7 @@ function pattern(value: string): string {
   const lead = value.slice(0, first.index).trim();
   const trail = value.slice(last.index + last[0].length).trim();
 
-  return `${optional(lead)}${isIdentifier(words) ? identifier(words) : phrase(value, words)}${optional(trail)}`;
+  return `${optional(lead)}${isIdentifier(words) ? identifier(value, words) : phrase(value, words)}${optional(trail)}`;
 }
 
 function isIdentifier(words: readonly RegExpExecArray[]): boolean {
@@ -174,21 +177,44 @@ function isIdentifier(words: readonly RegExpExecArray[]): boolean {
   return digits >= MIN_IDENTIFIER_DIGITS && digits * 2 >= characters.length;
 }
 
-function identifier(words: readonly RegExpExecArray[]): string {
-  return Array.from(words.map((w) => w[0]).join('')).join(IDENTIFIER_GAP);
+function identifier(value: string, words: readonly RegExpExecArray[]): string {
+  return join(
+    value,
+    words,
+    (word) => Array.from(word).join(IDENTIFIER_GAP),
+    IDENTIFIER_SEPARATORS,
+    () => IDENTIFIER_GAP,
+  );
 }
 
 function phrase(value: string, words: readonly RegExpExecArray[]): string {
+  return join(value, words, spellings, PHRASE_SEPARATORS, (between) =>
+    new RegExp(SPACE, 'u').test(between) ? GAP : OPTIONAL_GAP,
+  );
+}
+
+/**
+ * The sources of the words with what may stand between them: a gap where the value has only separators,
+ * else its other characters, literally, with an optional gap around them.
+ */
+function join(
+  value: string,
+  words: readonly RegExpExecArray[],
+  source: (word: string) => string,
+  separators: RegExp,
+  gap: (between: string) => string,
+): string {
   return words
     .map((word, i) => {
       const previous = words[i - 1];
       if (previous === undefined) {
-        return spellings(word[0]);
+        return source(word[0]);
       }
       const between = value.slice(previous.index + previous[0].length, word.index);
-      const spaced = new RegExp(SPACE, 'u').test(between);
+      const marks = between.replace(separators, '');
+      const allowed = gap(between);
 
-      return `${spaced ? GAP : OPTIONAL_GAP}${spellings(word[0])}`;
+      return `${marks === '' ? allowed : `${OPTIONAL_GAP}${escape(marks)}${OPTIONAL_GAP}`}${source(word[0])}`;
     })
     .join('');
 }
