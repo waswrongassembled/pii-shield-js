@@ -2,22 +2,23 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { type AsyncDetector, type DetectOptions, type Detector, isAsyncDetector } from '../detector.js';
 import { EmailDetector } from '../detectors/email.js';
-import { KnownValuesDetector } from '../detectors/known-values.js';
+import { type KnownValue, KnownValuesDetector } from '../detectors/known-values.js';
 import { PhoneDetector } from '../detectors/phone.js';
 import type { Entity } from '../entity.js';
 import { defaultDetectors } from '../entity-extractor.js';
-import { type EntityType, isEntityType } from '../entity-type.js';
+import { isEntityType } from '../entity-type.js';
 import { DetectionError, LearningError, PiiShieldError, VaultError } from '../errors.js';
 import { codePointLength } from '../internal/pcre.js';
 import type { EntityLearner } from '../learning/entity-learner.js';
 import { PiiMasker } from '../pii-masker.js';
 import { PiiShield } from '../pii-shield.js';
+import { checkResidual } from '../residual-check.js';
 import { assertTtl, type Vault } from '../vault/vault.js';
 import type { JsonBody } from './json-body.js';
 import { localPeerMatcher } from './local-peer.js';
 
 /** The operations shared by the HTTP API and the MCP tools. */
-export type ServiceOperation = 'redact' | 'restore' | 'mask' | 'learn' | 'entities';
+export type ServiceOperation = 'redact' | 'restore' | 'mask' | 'verify' | 'learn' | 'entities';
 
 /** Status code and JSON body (null for 204) of one API call. */
 export interface ServiceResponse {
@@ -67,6 +68,7 @@ const ROUTES: Readonly<Record<string, ServiceOperation>> = {
   '/v1/redact': 'redact',
   '/v1/restore': 'restore',
   '/v1/mask': 'mask',
+  '/v1/verify': 'verify',
   '/v1/learn': 'learn',
   '/v1/entities': 'entities',
 };
@@ -189,6 +191,8 @@ export class ServiceApi {
           return this.#restore(body);
         case 'mask':
           return this.#mask(body, options);
+        case 'verify':
+          return this.#verify(body);
         case 'learn':
           return this.#learn(body);
         case 'entities':
@@ -271,6 +275,19 @@ export class ServiceApi {
     const text = textOf(body);
 
     return ok({ text: await new PiiMasker({ detectors, allowlist }).maskAsync(text, options) });
+  }
+
+  /** The check without NER, model and learned types; the answer holds no value. */
+  #verify(body: JsonBody): Promise<ServiceResponse> {
+    const allowlist = strings(body, 'allowlist');
+    const known = knownValueList(body);
+    const { clean, findings } = checkResidual(textOf(body), {
+      allowlist,
+      keepAuthorityContacts: field(body, 'keepAuthorityContacts') !== false,
+      ...(known === undefined ? {} : { knownValues: known }),
+    });
+
+    return Promise.resolve(ok({ clean, findings }));
   }
 
   async #learn(body: JsonBody): Promise<ServiceResponse> {
@@ -396,21 +413,30 @@ function strings(body: JsonBody, key: string): string[] {
  * values always apply. Messages never contain a value.
  */
 function knownValues(body: JsonBody): KnownValuesDetector[] {
+  const list = knownValueList(body);
+
+  return list === undefined ? [] : [new KnownValuesDetector(list)];
+}
+
+/** The validated `knownValues` of the body, or undefined. */
+function knownValueList(body: JsonBody): KnownValue[] | undefined {
   const list = field(body, 'knownValues');
   if (list === undefined) {
-    return [];
+    return undefined;
   }
   if (!Array.isArray(list)) {
     throw new BadRequest('"knownValues" must be a list of {"value", "type"} objects.');
   }
   try {
-    return [new KnownValuesDetector(list as { value: string; type: EntityType }[])];
+    new KnownValuesDetector(list as KnownValue[]);
   } catch (e) {
     if (e instanceof TypeError) {
       throw new BadRequest(`"knownValues": ${e.message}`);
     }
     throw e;
   }
+
+  return list as KnownValue[];
 }
 
 function constantTimeEquals(expected: string, actual: string): boolean {
