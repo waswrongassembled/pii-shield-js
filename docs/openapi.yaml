@@ -380,7 +380,7 @@ components:
           description: |
             Values the caller knows to be personal data (e.g. the account holder's name), redacted wherever
             they occur as whole words: case-insensitive, umlauts in either spelling (ü/ue, ß/ss), any
-            whitespace between words. They apply even when `types` leaves out their type and win over
+            whitespace, hyphens or punctuation between words; number-like values however grouped. They apply even when `types` leaves out their type and win over
             `allowlist`. Used for this request only: never stored, learned or logged; error messages never
             contain them. Node service only (not in the PHP package).
           items:

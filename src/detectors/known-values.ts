@@ -2,7 +2,7 @@ import type { Detector } from '../detector.js';
 import { createEntity, type Entity } from '../entity.js';
 import { type EntityType, isEntityType } from '../entity-type.js';
 import { fold } from '../internal/fold.js';
-import { codePointLength, SPACE } from '../internal/pcre.js';
+import { codePointLength, SPACE, SPACE_CHARS } from '../internal/pcre.js';
 
 /** A value the caller already knows to be personal data, e.g. the account holder's name. */
 export interface KnownValue {
@@ -32,8 +32,10 @@ interface Needle {
  * - case-insensitive (Unicode), so "MÜLLER" and "müller" match "Müller"
  * - umlauts in either spelling: "Müller" also matches "Mueller" and a decomposed "Müller", and
  *   "Mueller" matches "Müller"; "ß" and "ss" match each other
- * - only whole words: "Ali" does not match in "Alibi" or "Kalium"
- * - any run of whitespace (also a line break) between the words of a value
+ * - only whole words: "Ali" does not match in "Alibi" or "Kalium"; "_" separates words
+ * - between the words of a value: any whitespace (also a line break), hyphens and punctuation may differ
+ * - a word divided at a line end ("Bei-\nspiel") and invisible characters in the text do not matter
+ * - number-like values (IBAN, phone, customer number) match however their characters are grouped
  *
  * The values are held only by this instance (never stored, learned or logged); validation errors never
  * contain them, and the detector serializes and inspects as `{ name, count }`.
@@ -131,34 +133,97 @@ function checked(item: unknown): { value: string; type: EntityType } {
   return { value: trimmed, type };
 }
 
-/** Regex source for one value: literal characters, spelling variants of umlauts and ß, flexible whitespace. */
-function pattern(value: string): string {
-  return value
-    .split(new RegExp(`${SPACE}+`, 'u'))
-    .map((word) => {
-      const chars = Array.from(word);
-      let source = '';
-      for (let i = 0; i < chars.length; i++) {
-        const char = chars[i] ?? '';
-        const lower = char.toLowerCase();
-        const next = (chars[i + 1] ?? '').toLowerCase();
-        const base = UMLAUTS[lower];
-        if (base !== undefined) {
-          source += umlaut(base);
-        } else if (next === 'e' && (lower === 'a' || lower === 'o' || lower === 'u')) {
-          source += umlaut(lower);
-          i++;
-        } else if (lower === 'ß' || (lower === 's' && next === 's')) {
-          source += '(?:ss|ß)';
-          i += lower === 's' ? 1 : 0;
-        } else {
-          source += char.replace(SYNTAX, '\\$&');
-        }
-      }
+/** Punctuation that may stand between the words of a value. */
+const PUNCTUATION = String.raw`[\p{Pd}.,;:'’/()&_]`;
+/**
+ * Spaces and up to four punctuation marks. Unambiguous (a group after the spaces starts with a mark), so a long
+ * run of whitespace costs linear time.
+ */
+const OPTIONAL_GAP = `${SPACE}*(?:${PUNCTUATION}{1,2}${SPACE}*){0,2}`;
+const GAP = `(?=${SPACE}|${PUNCTUATION})${OPTIONAL_GAP}`;
+/** Between the characters of a number-like value: "0664/123 45 67", "AT61 1904 ...". */
+const IDENTIFIER_GAP = String.raw`[${SPACE_CHARS}\p{Pd}./]{0,3}`;
+/** A word divided at the end of a line. */
+const HYPHENATION = String.raw`(?:[\-‐]\r?\n[ \t]*)?`;
+const WORDS = /[\p{L}\p{M}\p{N}]+/gu;
+const MIN_IDENTIFIER_DIGITS = 4;
 
-      return source;
+/**
+ * Regex source for one value. Between its words, spaces, hyphens and punctuation may differ (they stay
+ * optional where the value has none of its own spaces); words allow the spellings of umlauts and ß. A value
+ * that is mostly digits (IBAN, phone or customer number) matches however its characters are grouped.
+ * Punctuation before and after the value belongs to the match when the text has it too.
+ */
+function pattern(value: string): string {
+  const words = Array.from(value.matchAll(WORDS));
+  const first = words[0];
+  const last = words.at(-1);
+  if (first === undefined || last === undefined) {
+    return escape(value);
+  }
+  const lead = value.slice(0, first.index).trim();
+  const trail = value.slice(last.index + last[0].length).trim();
+
+  return `${optional(lead)}${isIdentifier(words) ? identifier(words) : phrase(value, words)}${optional(trail)}`;
+}
+
+function isIdentifier(words: readonly RegExpExecArray[]): boolean {
+  const characters = words.map((w) => w[0]).join('');
+  const digits = characters.replace(/\P{Nd}/gu, '').length;
+
+  return digits >= MIN_IDENTIFIER_DIGITS && digits * 2 >= characters.length;
+}
+
+function identifier(words: readonly RegExpExecArray[]): string {
+  return Array.from(words.map((w) => w[0]).join('')).join(IDENTIFIER_GAP);
+}
+
+function phrase(value: string, words: readonly RegExpExecArray[]): string {
+  return words
+    .map((word, i) => {
+      const previous = words[i - 1];
+      if (previous === undefined) {
+        return spellings(word[0]);
+      }
+      const between = value.slice(previous.index + previous[0].length, word.index);
+      const spaced = new RegExp(SPACE, 'u').test(between);
+
+      return `${spaced ? GAP : OPTIONAL_GAP}${spellings(word[0])}`;
     })
-    .join(`${SPACE}+`);
+    .join('');
+}
+
+/** One word: literal characters and the spelling variants of umlauts and ß. */
+function spellings(word: string): string {
+  const chars = Array.from(word);
+  const units: string[] = [];
+  for (let i = 0; i < chars.length; i++) {
+    const char = chars[i] ?? '';
+    const lower = char.toLowerCase();
+    const next = (chars[i + 1] ?? '').toLowerCase();
+    const base = UMLAUTS[lower];
+    if (base !== undefined) {
+      units.push(umlaut(base));
+    } else if (next === 'e' && (lower === 'a' || lower === 'o' || lower === 'u')) {
+      units.push(umlaut(lower));
+      i++;
+    } else if (lower === 'ß' || (lower === 's' && next === 's')) {
+      units.push('(?:ss|ß)');
+      i += lower === 's' ? 1 : 0;
+    } else {
+      units.push(char);
+    }
+  }
+
+  return units.join(HYPHENATION);
+}
+
+function optional(punctuation: string): string {
+  return punctuation === '' ? '' : `(?:${escape(punctuation)})?`;
+}
+
+function escape(text: string): string {
+  return text.replace(SYNTAX, '\\$&');
 }
 
 /** "ü", "u" + combining diaeresis or "ue" (case-insensitive through the flags). */
