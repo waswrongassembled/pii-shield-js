@@ -50,7 +50,7 @@ JSON.stringify(result); // '{"redactedText":"Sehr geehrter Herr ⟦PERSON_1⟧, 
 
 `result.mapping` and `result.entities` hold the original values. They are readable but not enumerable, so a result that ends up in a log line, an error report or a spread copy carries no personal data: `JSON.stringify()` (pino, winston, Sentry) gives `{ redactedText, entityCount }` (plus `vaultId`), `console.log()` shows `mapping: '[hidden]'`, and spread, `Object.keys()` and `structuredClone()` copy only `redactedText`. To pass the mapping on (to a worker, a store), take `result.mapping` explicitly, or use the vault. `restore()` throws a `TypeError` when it gets such a copy instead of the result.
 
-Detected types: `PERSON`, `EMAIL`, `PHONE`, `IBAN`, `SVNR`, `TAX_ID`, `FILE_NUMBER`, `BIRTH_DATE`, `LICENSE_PLATE`, `ADDRESS` (see `EntityType`), plus your learned types. Choose detectors with `new PiiShield({ detectors: [...] })` (default: `defaultDetectors()`).
+Detected types: `PERSON`, `EMAIL`, `PHONE`, `IBAN`, `SVNR`, `TAX_ID`, `FILE_NUMBER`, `BIRTH_DATE`, `LICENSE_PLATE`, `ADDRESS`, `ID_DOCUMENT` (identity card, passport and driving licence numbers of DE and AT, only after a context word such as `Reisepass` or `Führerschein Nr.`) (see `EntityType`), plus your learned types. Choose detectors with `new PiiShield({ detectors: [...] })` (default: `defaultDetectors()`).
 
 ### Known values
 

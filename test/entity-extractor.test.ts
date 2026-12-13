@@ -19,9 +19,9 @@ const fixed =
     entities;
 
 describe('EntityType', () => {
-  it('has the values of the PHP enum (compatibility contract)', () => {
+  it('has the values of the PHP enum plus ID_DOCUMENT (compatibility contract)', () => {
     expect(ENTITY_TYPES).toEqual(
-      'PERSON ADDRESS SVNR IBAN TAX_NUMBER FILE_NUMBER EMAIL PHONE BIRTH_DATE LICENSE_PLATE ID_NUMBER CREDIT_CARD IP_ADDRESS HEALTH OTHER'.split(
+      'PERSON ADDRESS SVNR IBAN TAX_NUMBER FILE_NUMBER EMAIL PHONE BIRTH_DATE LICENSE_PLATE ID_NUMBER CREDIT_CARD IP_ADDRESS HEALTH OTHER ID_DOCUMENT'.split(
         ' ',
       ),
     );

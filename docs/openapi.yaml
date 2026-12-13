@@ -289,7 +289,7 @@ components:
     EntityType:
       type: string
       description: Built-in types. Learned types use their own name (see TypeName).
-      enum: [PERSON, ADDRESS, SVNR, IBAN, TAX_NUMBER, FILE_NUMBER, EMAIL, PHONE, BIRTH_DATE, LICENSE_PLATE, ID_NUMBER, CREDIT_CARD, IP_ADDRESS, HEALTH, OTHER]
+      enum: [PERSON, ADDRESS, SVNR, IBAN, TAX_NUMBER, FILE_NUMBER, EMAIL, PHONE, BIRTH_DATE, LICENSE_PLATE, ID_NUMBER, CREDIT_CARD, IP_ADDRESS, HEALTH, OTHER, ID_DOCUMENT]
 
     TypeName:
       type: string
