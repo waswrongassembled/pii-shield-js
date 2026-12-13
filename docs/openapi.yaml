@@ -175,7 +175,7 @@ paths:
               type: object
               required: [text]
               properties:
-                text: { type: string, maxLength: 100000 }
+                text: { type: string, description: Same length limit as for redact. }
                 knownValues:
                   type: array
                   maxItems: 500
