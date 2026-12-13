@@ -54,7 +54,7 @@ Detected types: `PERSON`, `EMAIL`, `PHONE`, `IBAN`, `SVNR`, `TAX_ID`, `FILE_NUMB
 
 ### Known values
 
-When you already know whose data a text is about, pass those values per call. They are found wherever they occur as whole words, case-insensitively and with umlauts in either spelling, even where no detector would find them:
+When you already know whose data a text is about, pass those values per call. They are found wherever they occur as whole words, case-insensitively and with umlauts in either spelling, even where no detector would find them. Spaces, hyphens and punctuation between the words may differ, a word may be divided at a line end, and number-like values (IBAN, phone, customer number) match however their characters are grouped. Whatever of a known value another finding does not cover still gets its own placeholder:
 
 ```ts
 import { EntityType, PiiShield } from '@waswrongassembled/pii-shield';
