@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `IdDocumentDetector`: a number in the German document form (nine characters from the serial alphabet, starting with a letter, at least one digit, upper case) is also found when a document word (Personalausweis, Ausweis, Reisepass, Reisedokument, Pass-Nr., Passport, Passeport) stands up to 80 characters before it, not only right before it. This covers table layouts (`Dokumentenart: Reisepass  Dokumentennummer: …`), labels split by other fields and the multilingual headers of a passport data page, and numbers with a single digit. Confidence 0.8, or 1 with a matching separate check digit. Applies to redaction and to the residual check.
+
 ## [0.5.2] - 2026-12-30
 
 ### Fixed

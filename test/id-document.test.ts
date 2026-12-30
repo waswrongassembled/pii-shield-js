@@ -64,6 +64,35 @@ describe('IdDocumentDetector', () => {
   });
 
   it.each([
+    ['Dokumentenart: Personalausweis   Dokumentennummer: L4T7X2K90   Ausstellungsdatum', 'L4T7X2K90'],
+    ['Art: Reisepass\nReisedokument Art des / Nummer: C8FG31M05\nReisedokument', 'C8FG31M05'],
+    ['Typ/Type/Type Code/Code Pass-Nr./Passport No./Passeport N°\nP D XYZ C8FG31M05 12', 'C8FG31M05'],
+    ['Reisepass K7MNPRTXZ 01.02.2030', 'K7MNPRTXZ'], // a single digit
+    ['Reisedokument\nNummer: C8FG31M05 4 gültig', 'C8FG31M05 4'], // separate check digit
+  ])('finds a number in the German form near a document word in %j', (text, value) => {
+    const entities = new IdDocumentDetector().detect(text);
+
+    expect(entities.map((e) => e.value)).toEqual([value]);
+    const offset = entities[0]?.offset ?? -1;
+    expect(text.slice(offset, offset + value.length)).toBe(value);
+  });
+
+  it('does not count a document number twice', () => {
+    expect(found('Reisepass Nr. C8FG31M05')).toEqual(['C8FG31M05']);
+  });
+
+  it.each([
+    'Rechnung C8FG31M05', // German form, no document word
+    'Reisepass beantragt. Kundennummer KFGHJLMNP', // no digit
+    'Ausweis vorlegen, Vorgang C8FG31M05/2026', // part of a reference
+    'Parkausweis C8FG31M05',
+    `Reisepass ${'x'.repeat(90)} C8FG31M05`, // too far away
+    'Personalausweis c8fg31m05', // lower case
+  ])('finds no near number in %j', (text) => {
+    expect(found(text)).toEqual([]);
+  });
+
+  it.each([
     'L4T7X2K905', // no context word
     'Rechnung 41839275',
     'Parkausweis 41839275',
