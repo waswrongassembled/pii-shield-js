@@ -115,6 +115,8 @@ PHP wires vault, storage and learned types in its Symfony bundle configuration. 
 
 Fixture letter `03-anonymverfuegung` (PHP: model-only) now finds `Gartengasse 5, 8990 Beispieldorf`; it is left out of the PHP parity tests (`DEVIATING_LETTERS`) and checked in `test/postal-address.test.ts`.
 
+An address span of any detector that ends right before a postcode and place takes them in (`completeAddresses()`, `test/address-completion.test.ts`), and the one-line form in running text no longer needs the comma. PHP leaves the postcode and place readable in these cases. The PHP parity fixtures are unchanged.
+
 ## NER detector and sidecar (Node only)
 
 `nerDetector()` and the Python sidecar `ner/` have no PHP counterpart. It is an async detector with the failure semantics of the model detector (`DetectionError`, fail closed). See [ner.md](ner.md).

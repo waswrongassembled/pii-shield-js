@@ -16,9 +16,9 @@ const PO_BOX = String.raw`(?:Postfach|PF)[ \t]+${D}{1,8}`;
 /** "c/o Maria Muster" or "z. H. ..." in a line of its own, in front of the street. */
 const CARE_OF = String.raw`(?:(?:[cC]\/[oO]|z\.[ \t]?H\.|p\.[ \t]?A\.)[ \t]+\p{L}[\p{L}.' \-]*\n[ \t]*)`;
 /** What follows a postcode but is no place: "2026 Euro", "1500 Uhr", "2026 Januar". */
-const NOT_A_PLACE = `(?!(?:Euro|EUR|Uhr|Stück|Prozent|Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)${WORD_END})`;
+export const NOT_A_PLACE = `(?!(?:Euro|EUR|Uhr|Stück|Prozent|Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)${WORD_END})`;
 /** AT 4-digit (1000-9999) or DE 5-digit postcode, optionally with the country prefix ("A-1030"). */
-const POSTCODE = String.raw`(?:(?:A|D|CH|AT|DE)-)?(?:[1-9]${D}{3}|${D}{5})`;
+export const POSTCODE = String.raw`(?:(?:A|D|CH|AT|DE)-)?(?:[1-9]${D}{3}|${D}{5})`;
 const CITY_LINE = String.raw`${POSTCODE}[ \t]+${NOT_A_PLACE}\p{Lu}[\p{L}.' \-]*\p{L}`;
 
 const LEGACY = new RegExp(
@@ -35,7 +35,7 @@ const STREET_WORD = String.raw`\p{Lu}[\p{L}'\-]*(?:[Ss]tra(?:ß|ss)e|[Ss]tr\.|[W
 /** Where a street may start inside a line: after a comma, colon or semicolon, or after a word that introduces an address. */
 const EMBEDDED = String.raw`(?<=(?:[,:;(]|${WORD_START}(?:in|an|am|von|nach|bei|Anschrift|Adresse|wohnhaft))[ \t]{1,3})`;
 const SINGLE_LINE = new RegExp(
-  String.raw`${EMBEDDED}(?<address>${STREET_WORD}[ \t]+${NUMBER_AND_UNITS}[ \t]*,[ \t]*${POSTCODE}[ \t]+${NOT_A_PLACE}\p{Lu}[\p{L}'\-]*(?:[ \t]+(?:am|an|im|bei|ob)[ \t]+\p{Lu}[\p{L}'\-]*)?)`,
+  String.raw`${EMBEDDED}(?<address>${STREET_WORD}[ \t]+${NUMBER_AND_UNITS}(?:[ \t]*,[ \t]*|[ \t]+)${POSTCODE}[ \t]+${NOT_A_PLACE}\p{Lu}[\p{L}'\-]*(?:[ \t]+(?:am|an|im|bei|ob)[ \t]+\p{Lu}[\p{L}'\-]*)?)`,
   'dgu',
 );
 
@@ -46,7 +46,7 @@ const SINGLE_LINE = new RegExp(
  *   followed by "AT 4-digit or DE 5-digit postcode + city" (also "A-1030 Wien", "Wien-Landstraße"),
  *   with up to two blank lines in between (OCR output).
  * - In running text, after a comma, colon or an introducing word ("wohnhaft in"): "Rosenweg 12,
- *   12345 Beispielstadt" on one line, but only with a street word ending in -straße, -weg, -allee,
+ *   12345 Beispielstadt" (or without the comma) on one line, but only with a street word ending in -straße, -weg, -allee,
  *   -platz, -ring, -damm, -gasse, ... A postcode followed by an amount, time or month is no address.
  *
  * Single-line addresses at the start of a line ("Hauptplatz 1, 6999 Musterstadt") are typically the
@@ -83,4 +83,29 @@ export class PostalAddressDetector implements Detector {
 
     return result;
   }
+}
+
+/** A place after the postcode on the same line: one word, optionally "am/an/im/bei/ob <Word>" ("Neudorf am See"). */
+const PLACE = String.raw`(?:(?:Bad|Sankt|St\.)[ \t]+)?\p{Lu}[\p{L}'\-]*(?:[ \t]+(?:am|an|im|bei|ob)[ \t]+\p{Lu}[\p{L}'\-]*)?`;
+/** Postcode and place right after an address span: same line (comma optional) or the next line. */
+const POSTCODE_AND_PLACE = new RegExp(
+  String.raw`(?:[ \t]*,[ \t]*|[ \t]+|[ \t]*\n(?:[ \t]*\n){0,2}[ \t]*)${POSTCODE}[ \t]+${NOT_A_PLACE}${PLACE}`,
+  'uy',
+);
+
+/**
+ * An address span that ends right before a postcode and place ("Musterweg 12" + " 1234 Beispielort", from NER or a
+ * known value) would leave the place of residence readable: the span takes them in. Spans that already end with
+ * the place are not changed, nor is anything that is no address.
+ */
+export function completeAddresses(text: string, entities: readonly Entity[]): Entity[] {
+  return entities.map((entity) => {
+    if (entity.type !== EntityType.Address) {
+      return entity;
+    }
+    POSTCODE_AND_PLACE.lastIndex = entity.offset + entity.value.length;
+    const tail = POSTCODE_AND_PLACE.exec(text);
+
+    return tail === null ? entity : { ...entity, value: entity.value + tail[0] };
+  });
 }

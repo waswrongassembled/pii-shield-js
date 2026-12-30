@@ -15,7 +15,7 @@ import { withoutLabelWords } from './detectors/label-words.js';
 import { KNOWN_VALUES_DETECTOR, type KnownValue, KnownValuesDetector } from './detectors/known-values.js';
 import { LicensePlateDetector } from './detectors/license-plate.js';
 import { PhoneDetector } from './detectors/phone.js';
-import { PostalAddressDetector } from './detectors/postal-address.js';
+import { completeAddresses, PostalAddressDetector } from './detectors/postal-address.js';
 import { SalutationPersonDetector } from './detectors/salutation-person.js';
 import { TaxNumberDetector } from './detectors/tax-number.js';
 import { createEntity, type Entity, typeName } from './entity.js';
@@ -186,7 +186,9 @@ export class EntityExtractor {
 
   #resolve(text: string, normalized: string, detected: Entity[]): Entity[] {
     // Filter before propagation (an allowed value must not seed surnames) and after it.
-    let entities = resolveOverlaps(this.#withoutAllowed(yieldToFixedForm(withoutLabelWords(detected))));
+    let entities = resolveOverlaps(
+      this.#withoutAllowed(yieldToFixedForm(withoutLabelWords(completeAddresses(normalized, detected)))),
+    );
     entities = resolveOverlaps(this.#withoutAllowed([...entities, ...propagate(normalized, entities)]));
     entities = coverKnownValues(entities, detected);
 
