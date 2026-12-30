@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+
 ### Fixed
 
 - An address span that ends right before a postcode and place (`Musterweg 12` followed by ` 1234 Beispielort`, on the same line with or without a comma, or on the next line) takes them in, whichever detector found it (NER, known values, rules). Before, the place of residence stayed readable. AT 4-digit and DE 5-digit postcodes, optionally with country prefix; an amount, time or month after the number is no postcode.
@@ -99,7 +101,8 @@ Privacy and crash bugs of the PHP package are fixed rather than reproduced: name
 - `@waswrongassembled/pii-shield/mcp` (peer `@modelcontextprotocol/sdk`): the MCP tools `redact_text`, `restore_text`, `mask_text`, `learn_entity_type` and `list_entity_types` over STDIO and Streamable HTTP.
 - `pii-shield` CLI: `pii-shield serve`, `pii-shield mcp [--http]`, configured with PHP's environment variables.
 
-[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.2.0...v0.3.0
