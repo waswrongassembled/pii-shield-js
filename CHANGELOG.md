@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-30
+
 ### Fixed
 
 - `IbanDetector`: an IBAN-shaped value of AT, DE, CH or LI whose checksum does not match or whose length is one character off (a digit dropped or misread by OCR, a typo) is still found, with confidence 0.6, instead of being dropped. AT and DE need digits only after the check digits; other countries still need a valid checksum. This applies to redaction and to the residual check. Deviation from the PHP package, see docs/DEVIATIONS.md.
@@ -105,7 +107,8 @@ Privacy and crash bugs of the PHP package are fixed rather than reproduced: name
 - `@waswrongassembled/pii-shield/mcp` (peer `@modelcontextprotocol/sdk`): the MCP tools `redact_text`, `restore_text`, `mask_text`, `learn_entity_type` and `list_entity_types` over STDIO and Streamable HTTP.
 - `pii-shield` CLI: `pii-shield serve`, `pii-shield mcp [--http]`, configured with PHP's environment variables.
 
-[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.3.0...v0.4.0
