@@ -48,7 +48,12 @@ const detection: [string, Detector, string, string[]][] = [
   ['iban: followed by uppercase word', iban, 'AT61 1904 3002 3457 3201 BIC', ['AT61 1904 3002 3457 3201']],
   ['iban: split across lines', iban, 'IBAN AT61 1904 3002\n3457 3201, danke', ['AT61 1904 3002\n3457 3201']],
   ['iban: BIC on the next line', iban, 'AT61 1904 3002 3457 3201\nBKAUATWW', ['AT61 1904 3002 3457 3201']],
-  ['iban: invalid checksum', iban, 'AT62 1904 3002 3457 3201', []],
+  // An IBAN-shaped DACH value with a wrong checksum or one character off is still masked (fail closed).
+  ['iban: invalid checksum', iban, 'AT62 1904 3002 3457 3201', ['AT62 1904 3002 3457 3201']],
+  ['iban: DE one digit missing', iban, 'auf DE8937040044053201300 überweisen', ['DE8937040044053201300']],
+  ['iban: DE two digits missing is no IBAN', iban, 'Nr. DE893704004405320130 x', []],
+  ['iban: AT with a letter after the check digits is no IBAN', iban, 'AT62 1904 3002 3457 320X', []],
+  ['iban: other country with a wrong checksum is no IBAN', iban, 'FR77 3000 6000 0112 3456 7890 189', []],
 
   // Tax numbers
   ['tax: AT Steuernummer', tax, 'Steuernummer: 46 123/4567', ['46 123/4567']],
