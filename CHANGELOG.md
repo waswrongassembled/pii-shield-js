@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- An address span that ends right before a postcode and place (`Musterweg 12` followed by ` 1234 Beispielort`, on the same line with or without a comma, or on the next line) takes them in, whichever detector found it (NER, known values, rules). Before, the place of residence stayed readable. AT 4-digit and DE 5-digit postcodes, optionally with country prefix; an amount, time or month after the number is no postcode.
+- `PostalAddressDetector`: a one-line address inside running text is also found without the comma between house number and postcode (`wohnhaft in Musterweg 12 1234 Beispielort`).
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
