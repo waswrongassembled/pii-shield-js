@@ -92,3 +92,23 @@ describe('decimal digits other than ASCII', () => {
     expect((await detector.detect('Zahl: AB-١')).map((e) => [e.type, e.value])).toEqual([['FILE_NUMBER', 'AB-١']]);
   });
 });
+
+describe('IBAN with a wrong checksum (fail closed)', () => {
+  it('a DACH IBAN with a slip is masked with lower confidence; a valid one keeps confidence 1', () => {
+    const [slip] = new IbanDetector().detect('IBAN DE8937040044053201300, danke');
+    expect(slip).toMatchObject({ value: 'DE8937040044053201300', confidence: 0.6 });
+    const [valid] = new IbanDetector().detect('IBAN DE89370400440532013000, danke');
+    expect(valid).toMatchObject({ value: 'DE89370400440532013000', confidence: 1 });
+  });
+
+  it('the residual check reports it too', async () => {
+    const { checkResidual } = await import('../src/index.js');
+    const result = checkResidual('Konto DE8937040044053201300 bei der Bank');
+    expect(result.findings.map((f) => f.type)).toContain('IBAN');
+  });
+
+  it('redact() leaves no part of it readable', () => {
+    const out = new PiiShield().redact('Überweisung auf DE8937040044053201300 bis Freitag').redactedText;
+    expect(out).not.toMatch(/\d{6}/);
+  });
+});

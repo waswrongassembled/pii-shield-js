@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `IbanDetector`: an IBAN-shaped value of AT, DE, CH or LI whose checksum does not match or whose length is one character off (a digit dropped or misread by OCR, a typo) is still found, with confidence 0.6, instead of being dropped. AT and DE need digits only after the check digits; other countries still need a valid checksum. This applies to redaction and to the residual check. Deviation from the PHP package, see docs/DEVIATIONS.md.
+
 ## [0.5.1] - 2026-12-30
 
 ### Fixed

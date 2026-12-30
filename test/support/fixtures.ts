@@ -191,6 +191,7 @@ export const FIXED_IN_PORT = [
   'pcre: fullwidth tax id',
   'pcre: IBAN with a Unicode digit',
   'file number with Unicode digits only',
+  'iban: invalid checksum',
 ] as const;
 
 /**
