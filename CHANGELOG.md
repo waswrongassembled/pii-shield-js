@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-31
+
 ### Fixed
 
 - `IdDocumentDetector`: a number in the German document form (nine characters from the serial alphabet, starting with a letter, at least one digit, upper case) is also found when a document word (Personalausweis, Ausweis, Reisepass, Reisedokument, Pass-Nr., Passport, Passeport) stands up to 80 characters before it, not only right before it. This covers table layouts (`Dokumentenart: Reisepass  Dokumentennummer: …`), labels split by other fields and the multilingual headers of a passport data page, and numbers with a single digit. Confidence 0.8, or 1 with a matching separate check digit. Applies to redaction and to the residual check.
@@ -111,7 +113,8 @@ Privacy and crash bugs of the PHP package are fixed rather than reproduced: name
 - `@waswrongassembled/pii-shield/mcp` (peer `@modelcontextprotocol/sdk`): the MCP tools `redact_text`, `restore_text`, `mask_text`, `learn_entity_type` and `list_entity_types` over STDIO and Streamable HTTP.
 - `pii-shield` CLI: `pii-shield serve`, `pii-shield mcp [--http]`, configured with PHP's environment variables.
 
-[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.4.0...v0.5.0
