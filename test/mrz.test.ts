@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultDetectors, EntityExtractor, EntityType, MrzDetector, PiiShield } from '../src/index.js';
+import { checkResidual, defaultDetectors, EntityExtractor, EntityType, MrzDetector, PiiShield } from '../src/index.js';
 import { mrzCheckDigit } from '../src/validators/mrz-check-digit.js';
 
 const found = (text: string): [string, string][] => new MrzDetector().detect(text).map((e) => [e.type, e.value]);
@@ -118,5 +118,14 @@ describe('MrzDetector', () => {
     expect(text).not.toContain('D23145890');
     expect(text).not.toContain('740812');
     expect(text).not.toContain('ERIKSSON');
+  });
+
+  it.each([
+    ['passport', TD3.join('\n')],
+    ['identity card', TD1.join('\n')],
+    ['German identity card in running text', `Unterschrift ${DE_TD1.join(' ')} Seite 2`],
+  ])('leaves no residual finding after redacting a %s zone', (_, text) => {
+    const { redactedText } = new PiiShield().redact(text);
+    expect(checkResidual(redactedText).findings).toEqual([]);
   });
 });

@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `BirthDateNearDetector`: a date after a birth label no longer counts when a placeholder (or the residual check's filler) stands between them. The birth date is then already masked, and the next date (issue date, letter date) is another one. Before, the residual check reported these dates and held back texts whose birth date had been masked correctly.
+
 ## [0.6.0] - 2027-01-02
 
 ### Added

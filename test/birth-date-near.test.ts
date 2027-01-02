@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BirthDateDetector,
+  checkResidual,
+  PiiShield,
   BirthDateNearDetector,
   defaultDetectors,
   EntityExtractor,
@@ -59,5 +61,17 @@ describe('BirthDateNearDetector', () => {
 
   it('is part of the default detectors', () => {
     expect(defaultDetectors().some((d) => d instanceof BirthDateNearDetector)).toBe(true);
+  });
+
+  it('does not take the next date when the birth date is already a placeholder', () => {
+    expect(found('Geburtsdatum ⟦BIRTH_DATE_1⟧  Ausstellungsdatum 01.03.2020')).toEqual([]);
+    expect(found('Geburtsdatum ¦¦¦¦¦¦¦¦¦¦  Ausstellungsdatum 01.03.2020')).toEqual([]);
+  });
+
+  it('leaves no residual finding after a redaction', () => {
+    const text = 'Geburtstag/Date of birth (4)  12.08.1974  Ausstellungsdatum/Date of issue 01.03.2020';
+    const { redactedText } = new PiiShield().redact(text);
+    expect(redactedText).not.toContain('12.08.1974');
+    expect(checkResidual(redactedText).clean).toBe(true);
   });
 });

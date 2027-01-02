@@ -17,6 +17,11 @@ const TABLE_WINDOW = 200;
 const DATE = /(?<![0-9.])([0-9]{1,2})(?: ?\. ?| )([0-9]{1,2})(?: ?\. ?| )([0-9]{4})(?![0-9])/u;
 /** Only invisible format characters (a BOM) between label and date: PHP does not count them as space. */
 const ONLY_FORMAT = /^\p{Cf}+$/u;
+/**
+ * A placeholder (or the filler the residual check puts in its place) between label and date: the birth
+ * date is already masked, and the date after it is another one (issue date, letter date).
+ */
+const MASKED = /[⟦¦]/u;
 const EARLIEST_YEAR = 1900;
 
 /**
@@ -42,7 +47,8 @@ export class BirthDateNearDetector implements Detector {
       }
       const [value, day = '', month = '', year = ''] = date;
       const offset = from + date.index;
-      if (ONLY_FORMAT.test(text.slice(from, offset))) {
+      const gap = text.slice(from, offset);
+      if (ONLY_FORMAT.test(gap) || MASKED.test(gap)) {
         continue;
       }
       const y = Number(year);
