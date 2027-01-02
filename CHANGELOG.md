@@ -5,15 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-02
+
 ### Added
 
-- `MrzDetector` (default detectors and residual check): reads the machine-readable zone of passports and identity cards (ICAO Doc 9303, TD1/TD2/TD3) and finds the document number (`ID_DOCUMENT`, with its check digit), the birth date (`BIRTH_DATE`, `YYMMDD` with its check digit) and the name (`PERSON`). Fields are found by their structure and the 7-3-1 check digits; OCR line breaks or spaces inside the zone do not matter. A number with a wrong check digit is still found, with confidence 0.8. A name only counts in a zone where a number or birth date was found.
+- `MrzDetector` (default detectors and residual check): reads the machine-readable zone of passports and identity cards (ICAO Doc 9303, TD1/TD2/TD3) and finds the document number (`ID_DOCUMENT`, with its check digit), the birth date (`BIRTH_DATE`, `YYMMDD` with its check digit) and the name (`PERSON`). Fields are found by their structure and the 7-3-1 check digits; OCR line breaks, spaces inside a line and an extra character in the number do not matter. A number with a wrong check digit is still found, with confidence 0.8. Fail closed: in a zone with at least 12 digits, a field the structure does not explain (misread by OCR) is masked too, with confidence 0.6. A name only counts in a zone where a number or birth date was found.
 - `BirthDateNearDetector` (default detectors and residual check): a birth date up to 80 characters after a birth label, as on the multilingual data pages of identity documents (`Geburtstag/Date of birth/Date de naissance (4) … 12.08.1974`). Labels: Geburtsdatum, Geburtstag, geb., geboren, Date of birth, Birth date, Date de naissance, Data di nascita, Fecha de nacimiento, DOB. Only the first date after the label, only possible dates from 1900 to the current year, confidence 0.85. `BirthDateDetector` keeps the PHP rule.
 
 ### Changed
 
 - Behaviour change: the default detectors find more. Dates after a birth label further away and all fields of a machine-readable zone are now masked.
 - `IdDocumentDetector`: in a number of the German document form near a document word, an `O` after the first character counts as the digit 0, as OCR often confuses them (`Passport No. P D C8FG31MO5`).
+- `IdDocumentDetector`: the row of a passport data page (document type `P`, issuing state, number) near a document word is read even when a letter of the number is misread, as long as it has a digit. Confidence 0.8.
+- `BirthDateNearDetector`: a dot with OCR spaces around it (`12 . 08 .1974`) separates day, month and year; in a table with the label in the header row, a date up to 200 characters after it counts if it lies before the current year.
+- `docs/RELEASING.md`: versioning rules. The README no longer states a version; a test checks that the version lives only in `package.json`.
 
 ## [0.5.3] - 2026-12-31
 
@@ -123,7 +128,8 @@ Privacy and crash bugs of the PHP package are fixed rather than reproduced: name
 - `@waswrongassembled/pii-shield/mcp` (peer `@modelcontextprotocol/sdk`): the MCP tools `redact_text`, `restore_text`, `mask_text`, `learn_entity_type` and `list_entity_types` over STDIO and Streamable HTTP.
 - `pii-shield` CLI: `pii-shield serve`, `pii-shield mcp [--http]`, configured with PHP's environment variables.
 
-[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.0...v0.5.1
