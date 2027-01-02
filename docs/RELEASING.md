@@ -2,6 +2,19 @@
 
 Releases are staged on npm as `@waswrongassembled/pii-shield` by `.github/workflows/release.yml` when a tag `v<version>` is pushed, and go live when a maintainer approves them with 2FA ([staged publishing](https://docs.npmjs.com/staged-publishing)). The workflow uses npm Trusted Publishing (OIDC): there is no `NPM_TOKEN` secret, and every release gets a provenance attestation that links it to the commit and workflow run.
 
+## Versioning
+
+The package follows [Semantic Versioning](https://semver.org). The version lives in one place, `package.json`; README and docs do not repeat it (a test checks this).
+
+While the version is below 1.0.0:
+
+- **MINOR** (`0.x.0`): every change that can break users: the library API, CLI, OpenAPI, the placeholder format, type names or default behaviour. Also new entity types or detectors and new endpoints or options.
+- **PATCH** (`0.x.y`): bug fixes without new types and without API changes. This includes detection fixes that now mask values that were missed before: they close gaps but change no contract.
+- **Edge case:** a fix that can noticeably raise false positives or shift confidences is a MINOR release, and the changelog lists it under "Changed" as a behaviour change.
+- **1.0.0** once the API and the placeholder format are considered stable.
+
+Every release PR states its classification (MAJOR, MINOR or PATCH) with a one-sentence reason. The changelog follows [Keep a Changelog](https://keepachangelog.com) (Added, Changed, Fixed, Security).
+
 ## One-time setup
 
 1. **npm account and scope.** The scope `@waswrongassembled` is the npm user (or organization) `waswrongassembled`. Create that account on npmjs.com if it does not exist and enable two-factor authentication.

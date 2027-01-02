@@ -5,7 +5,7 @@ TypeScript port of [`clarifile/pii-shield`](https://github.com/massiveart/clarif
 
 Personal data in a text is replaced by placeholders (`⟦PERSON_1⟧`, `⟦IBAN_1⟧`) before the text goes to a language model; the answer gets the original values back. Detection runs locally (regular expressions plus checksums, optionally a model you choose), so the LLM provider only ever sees placeholders.
 
-**Status:** 0.1.0 (release prepared, see [docs/RELEASING.md](docs/RELEASING.md)), a feature-complete port of the PHP package: detection, redaction and restore, masking, an encrypted vault (in memory, Redis or PostgreSQL), learned entity types, a model-based detector, Vercel AI SDK middleware, an HTTP service, an MCP server and a CLI. See [CHANGELOG.md](CHANGELOG.md).
+**Status:** released on npm (current version on [npm](https://www.npmjs.com/package/@waswrongassembled/pii-shield) and in [CHANGELOG.md](CHANGELOG.md); versioning rules in [docs/RELEASING.md](docs/RELEASING.md)), a feature-complete port of the PHP package: detection, redaction and restore, masking, an encrypted vault (in memory, Redis or PostgreSQL), learned entity types, a model-based detector, Vercel AI SDK middleware, an HTTP service, an MCP server and a CLI. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
