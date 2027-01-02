@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.1] - 2027-01-02
+
 ### Fixed
 
 - `BirthDateNearDetector`: a date after a birth label no longer counts when a placeholder (or the residual check's filler) stands between them. The birth date is then already masked, and the next date (issue date, letter date) is another one. Before, the residual check reported these dates and held back texts whose birth date had been masked correctly.
@@ -132,7 +134,8 @@ Privacy and crash bugs of the PHP package are fixed rather than reproduced: name
 - `@waswrongassembled/pii-shield/mcp` (peer `@modelcontextprotocol/sdk`): the MCP tools `redact_text`, `restore_text`, `mask_text`, `learn_entity_type` and `list_entity_types` over STDIO and Streamable HTTP.
 - `pii-shield` CLI: `pii-shield serve`, `pii-shield mcp [--http]`, configured with PHP's environment variables.
 
-[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/waswrongassembled/pii-shield-js/compare/v0.5.1...v0.5.2
