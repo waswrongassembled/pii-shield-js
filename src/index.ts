@@ -24,6 +24,8 @@ export { EmailDetector, type ContactDetectorOptions } from './detectors/email.js
 export { FileNumberDetector } from './detectors/file-number.js';
 export { IbanDetector } from './detectors/iban.js';
 export { IdDocumentDetector } from './detectors/id-document.js';
+export { MrzDetector } from './detectors/mrz.js';
+export { BirthDateNearDetector } from './detectors/birth-date-near.js';
 export {
   checkResidual,
   type ResidualCheckOptions,

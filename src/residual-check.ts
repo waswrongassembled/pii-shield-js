@@ -4,6 +4,8 @@ import { BirthDateDetector } from './detectors/birth-date.js';
 import { EmailDetector } from './detectors/email.js';
 import { IbanDetector } from './detectors/iban.js';
 import { IdDocumentDetector } from './detectors/id-document.js';
+import { MrzDetector } from './detectors/mrz.js';
+import { BirthDateNearDetector } from './detectors/birth-date-near.js';
 import type { KnownValue } from './detectors/known-values.js';
 import { PhoneDetector } from './detectors/phone.js';
 import { TaxNumberDetector } from './detectors/tax-number.js';
@@ -50,7 +52,9 @@ export function checkResidual(text: string, options: ResidualCheckOptions = {}):
     new EmailDetector({ keepAuthorityContacts }),
     new PhoneDetector({ keepAuthorityContacts }),
     new BirthDateDetector(),
+    new BirthDateNearDetector(),
     new IdDocumentDetector(),
+    new MrzDetector(),
   ];
   const extractor = new EntityExtractor({
     detectors,

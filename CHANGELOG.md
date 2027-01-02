@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `MrzDetector` (default detectors and residual check): reads the machine-readable zone of passports and identity cards (ICAO Doc 9303, TD1/TD2/TD3) and finds the document number (`ID_DOCUMENT`, with its check digit), the birth date (`BIRTH_DATE`, `YYMMDD` with its check digit) and the name (`PERSON`). Fields are found by their structure and the 7-3-1 check digits; OCR line breaks or spaces inside the zone do not matter. A number with a wrong check digit is still found, with confidence 0.8. A name only counts in a zone where a number or birth date was found.
+- `BirthDateNearDetector` (default detectors and residual check): a birth date up to 80 characters after a birth label, as on the multilingual data pages of identity documents (`Geburtstag/Date of birth/Date de naissance (4) … 12.08.1974`). Labels: Geburtsdatum, Geburtstag, geb., geboren, Date of birth, Birth date, Date de naissance, Data di nascita, Fecha de nacimiento, DOB. Only the first date after the label, only possible dates from 1900 to the current year, confidence 0.85. `BirthDateDetector` keeps the PHP rule.
+
+### Changed
+
+- Behaviour change: the default detectors find more. Dates after a birth label further away and all fields of a machine-readable zone are now masked.
+- `IdDocumentDetector`: in a number of the German document form near a document word, an `O` after the first character counts as the digit 0, as OCR often confuses them (`Passport No. P D C8FG31MO5`).
+
 ## [0.5.3] - 2026-12-31
 
 ### Fixed

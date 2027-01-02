@@ -11,6 +11,8 @@ import { EmailDetector } from './detectors/email.js';
 import { FileNumberDetector } from './detectors/file-number.js';
 import { IbanDetector } from './detectors/iban.js';
 import { IdDocumentDetector } from './detectors/id-document.js';
+import { MrzDetector } from './detectors/mrz.js';
+import { BirthDateNearDetector } from './detectors/birth-date-near.js';
 import { withoutLabelWords } from './detectors/label-words.js';
 import { KNOWN_VALUES_DETECTOR, type KnownValue, KnownValuesDetector } from './detectors/known-values.js';
 import { LicensePlateDetector } from './detectors/license-plate.js';
@@ -66,8 +68,10 @@ export function defaultDetectors(): Detector[] {
     new EmailDetector(),
     new PhoneDetector(),
     new BirthDateDetector(),
+    new BirthDateNearDetector(),
     new FileNumberDetector(),
     new IdDocumentDetector(),
+    new MrzDetector(),
     new LicensePlateDetector(),
     new SalutationPersonDetector(),
     new PostalAddressDetector(),
