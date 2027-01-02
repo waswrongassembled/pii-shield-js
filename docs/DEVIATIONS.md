@@ -127,7 +127,11 @@ An address span of any detector that ends right before a postcode and place take
 
 The PHP package has no type for identity card, passport and driving licence numbers. This package adds `ID_DOCUMENT` and `IdDocumentDetector` (DE/AT, part of the default detectors), so a text with such a number after a context word gives one entity more than in PHP. The model prompt stays PHP's: the model reports these as `ID_NUMBER`.
 
-Besides the number right after a context word, a number in the German document form (nine characters of the serial alphabet, at least one digit) counts when a document word stands up to 80 characters before it, as in tables and on passport data pages.
+Besides the number right after a context word, a number in the German document form (nine characters of the serial alphabet, at least one digit) counts when a document word stands up to 80 characters before it, as in tables and on passport data pages. In such a number an `O` after the first character is read as the digit 0 (OCR).
+
+## Machine-readable zones and birth dates near a label (Node only)
+
+`MrzDetector` (machine-readable zones of passports and identity cards, ICAO Doc 9303) and `BirthDateNearDetector` (a birth date up to 80 characters after a birth label, also in English, French, Italian and Spanish) have no PHP counterpart and are part of the default detectors. `BirthDateDetector` itself keeps PHP's rule, so the detector parity fixtures are unchanged; the extractor keeps one finding where both report the same date. Like PHP, the near detector reads only ASCII digits and does not count a BOM between label and date as space.
 
 ## Labels and role words are not findings (Node only)
 

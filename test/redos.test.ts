@@ -37,6 +37,10 @@ const adversarial: Record<string, string> = {
   'repeated salutation lines': `${'Herrn\n'.repeat(n / 6)}x`,
   'plate after keyword': `Kennzeichen ${'AB-'.repeat(n / 3)}1`,
   'file number after keyword': `Zahl: ${'AB-1/'.repeat(n / 5)}!`,
+  fillers: `${'<'.repeat(n)}1`,
+  'MRZ-like name parts': `${'AB<'.repeat(n / 3)}<<A1`,
+  'MRZ-like digit groups': `${'1234567<'.repeat(n / 8)}M`,
+  'birth labels': `${'Date of birth '.repeat(n / 14)}12.08.`,
 };
 const LIMIT_MS = 1000;
 

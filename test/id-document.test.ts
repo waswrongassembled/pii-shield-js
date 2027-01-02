@@ -69,6 +69,10 @@ describe('IdDocumentDetector', () => {
     ['Typ/Type/Type Code/Code Pass-Nr./Passport No./Passeport N°\nP D XYZ C8FG31M05 12', 'C8FG31M05'],
     ['Reisepass K7MNPRTXZ 01.02.2030', 'K7MNPRTXZ'], // a single digit
     ['Reisedokument\nNummer: C8FG31M05 4 gültig', 'C8FG31M05 4'], // separate check digit
+    ['Typ/Type/Type Code/Code Pass-Nr./Passport No./Passeport N°\nP D C8FG31MO5 12', 'C8FG31MO5'], // OCR read 0 as O
+    ['Reisepass Nr. P D L4T7X2KO0', 'L4T7X2KO0'], // O for 0, code letters in between
+    ['Typ/Type Kode/Code Pass-Nr./Passport No./Passeport N°\nP D C8FA31MXZ 9. Name', 'C8FA31MXZ'], // data page row, misread letter
+    ['Passport No. P UTO L898902C3', 'L898902C3'], // data page row, other state
   ])('finds a number in the German form near a document word in %j', (text, value) => {
     const entities = new IdDocumentDetector().detect(text);
 
@@ -88,6 +92,9 @@ describe('IdDocumentDetector', () => {
     'Parkausweis C8FG31M05',
     `Reisepass ${'x'.repeat(90)} C8FG31M05`, // too far away
     'Personalausweis c8fg31m05', // lower case
+    'Reisepass beantragt, Vorgang KOFFERRAUM', // letters only
+    'Reisepass: ROTORBLATT', // letters only
+    'Reisepass P D ROTORBLATT', // data page row without a digit
   ])('finds no near number in %j', (text) => {
     expect(found(text)).toEqual([]);
   });
